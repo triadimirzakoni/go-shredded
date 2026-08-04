@@ -1,13 +1,4 @@
 // @ts-nocheck
-// ==========================================
-// src/app/(main)/review/page.tsx
-// ==========================================
-'use client';
-
-import { useEffect, useRef } from 'react';
-// ... sisa kode di bawahnya biarkan saja// ==========================================
-// src/app/(main)/review/page.tsx
-// ==========================================
 'use client';
 
 import { useEffect, useRef } from 'react';
