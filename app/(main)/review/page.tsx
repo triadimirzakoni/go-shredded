@@ -23,7 +23,7 @@ export default function ReviewPage() {
         actual: ex.realizedSets.map(s => `${s.actualReps}reps @${s.actualWeight}kg`).join(', ')
       }))
     }
-  });
+  }) as any;
 
   const hasTriggeredAI = useRef(false);
 
