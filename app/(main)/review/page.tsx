@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
-import { useChat } from 'ai/react';
+import { useChat } from '@ai-sdk/react';
 import { Camera, Send, Activity, ArrowRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
