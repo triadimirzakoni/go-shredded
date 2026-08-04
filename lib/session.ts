@@ -1,5 +1,6 @@
 import { calculateNextSessionTarget } from '@/lib/progression';
 import { EquipmentType, ExerciseTarget, SessionType, SetRecord, WorkoutSession } from '@/types';
+import { generateId } from '@/lib/id';
 
 interface SessionTemplateExercise {
   exerciseId: string;
@@ -231,7 +232,7 @@ export function buildWorkoutSession(sessionType: SessionType, date: string, prev
       targetSets,
       intensityTag,
       realizedSets: Array.from({ length: targetSets }, (_, index) => ({
-        id: crypto.randomUUID(),
+        id: generateId(),
         setNumber: index + 1,
         actualWeight: targetWeight,
         actualReps: targetReps,
@@ -241,7 +242,7 @@ export function buildWorkoutSession(sessionType: SessionType, date: string, prev
   });
 
   return {
-    id: crypto.randomUUID(),
+    id: generateId(),
     date,
     routineName: getRoutineName(sessionType),
     sessionType,

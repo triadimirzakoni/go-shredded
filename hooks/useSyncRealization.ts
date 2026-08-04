@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { WorkoutSession } from '@/types';
 import { calculateNextSessionTarget } from '@/lib/progression';
 import { buildWorkoutSession, formatSupabaseSession, getNextSessionType, getSessionTypeFromRoutineName } from '@/lib/session';
+import { generateId } from '@/lib/id';
 
 const DUMMY_USER_ID = '11111111-1111-1111-1111-111111111111';
 
@@ -73,7 +74,7 @@ export function useSyncRealization() {
       }
 
       const exerciseRecords = nextSession.exercises.map((ex) => ({
-        id: crypto.randomUUID(),
+        id: generateId(),
         session_id: nextSession.id,
         exercise_id: ex.exerciseId,
         target_weight: ex.targetWeight,

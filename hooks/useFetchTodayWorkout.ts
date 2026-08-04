@@ -4,6 +4,7 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { WorkoutSession } from '@/types';
+import { generateId } from '@/lib/id';
 import { buildWorkoutSession, formatSupabaseSession, getNextSessionType, getSessionTypeFromRoutineName } from '@/lib/session';
 
 // Dummy User ID (Sesuai dengan yang kita insert di SQL sebelumnya)
@@ -106,7 +107,7 @@ export function useFetchTodayWorkout() {
       });
 
       const exerciseRecords = nextSession.exercises.map((ex) => ({
-        id: crypto.randomUUID(),
+        id: generateId(),
         session_id: nextSession.id,
         exercise_id: ex.exerciseId,
         target_weight: ex.targetWeight,
