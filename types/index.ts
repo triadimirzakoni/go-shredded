@@ -3,6 +3,7 @@
 // ==========================================
 
 export type EquipmentType = 'Dumbbell' | 'Bodyweight' | 'Resistance Band';
+export type SessionType = 'Push' | 'Pull' | 'Legs';
 
 export interface UserProfile {
   id: string;
@@ -41,6 +42,7 @@ export interface WorkoutSession {
   id: string;
   date: string; // ISO String
   routineName: string; // Misal: "Push Day"
+  sessionType: SessionType;
   exercises: ExerciseTarget[];
   isFinished: boolean;
 }

@@ -15,7 +15,7 @@ export default function Home() {
   const { currentSession, startSession, finishWorkout } = useWorkoutStore();
   
   // Custom Hooks (Supabase Database)
-  const { fetchWorkout, isLoading } = useFetchTodayWorkout();
+  const { fetchWorkout, isLoading, error } = useFetchTodayWorkout();
   const { syncAndGenerateNext } = useSyncRealization();
   
   // Local State & Router
@@ -25,8 +25,7 @@ export default function Home() {
   // 1. Ambil data dari Database saat aplikasi pertama dibuka
   useEffect(() => {
     async function loadData() {
-      // Hanya tarik data dari DB jika di memori belum ada data aktif
-      if (!currentSession) {
+      if (!currentSession || currentSession.isFinished) {
         const session = await fetchWorkout();
         if (session) {
           startSession(session);
@@ -59,9 +58,9 @@ export default function Home() {
   };
 
   // =======================================================================
-  // UI: STATE LOADING (Saat mencari/membuat jadwal dari DB)
+  // UI: STATE LOADING / ERROR
   // =======================================================================
-  if (isLoading || !currentSession) {
+  if (isLoading || (!currentSession && !error)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-black text-white">
         <div className="w-12 h-12 border-4 border-zinc-800 border-t-green-500 rounded-full animate-spin mb-4"></div>
@@ -70,6 +69,27 @@ export default function Home() {
         </p>
       </div>
     );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-black text-white p-6 text-center">
+        <p className="text-red-400 font-bold mb-3">{error}</p>
+        <button
+          onClick={async () => {
+            const session = await fetchWorkout();
+            if (session) startSession(session);
+          }}
+          className="px-6 py-3 bg-white text-black font-black rounded-2xl"
+        >
+          Coba lagi
+        </button>
+      </div>
+    );
+  }
+
+  if (!currentSession) {
+    return null;
   }
 
   // =======================================================================

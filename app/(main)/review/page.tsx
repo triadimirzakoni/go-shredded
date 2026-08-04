@@ -86,7 +86,7 @@ export default function ReviewPage() {
           AI Coach Feedback
         </h2>
 
-        {messages.map((m) => (
+        {messages.map((m: any) => (
           <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] p-4 rounded-2xl ${
               m.role === 'user' 

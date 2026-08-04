@@ -27,7 +27,13 @@ export const useWorkoutStore = create<WorkoutStore>((set) => ({
 
       const newSets = ex.realizedSets.map(s => {
         if (s.id !== setId) return s;
-        return { ...s, isCompleted: !s.isCompleted };
+        const willComplete = !s.isCompleted;
+        return {
+          ...s,
+          isCompleted: willComplete,
+          actualWeight: willComplete && s.actualWeight === 0 ? ex.targetWeight : s.actualWeight,
+          actualReps: willComplete && s.actualReps === 0 ? ex.targetReps : s.actualReps,
+        };
       });
 
       return { ...ex, realizedSets: newSets };
