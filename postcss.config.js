@@ -1,6 +1,6 @@
 module.exports = {
   plugins: {
-    tailwindcss: {},
+    "@tailwindcss/postcss": {}, // <-- Baris ini yang kita ubah
     autoprefixer: {},
   },
 }
