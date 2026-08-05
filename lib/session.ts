@@ -1,5 +1,9 @@
+// ==========================================
+// src/lib/session.ts
+// ==========================================
+
 import { calculateNextSessionTarget } from '@/lib/progression';
-import { EquipmentType, ExerciseTarget, SessionType, SetRecord, WorkoutSession } from '@/types';
+import { EquipmentType, ExerciseTarget, SessionType, WorkoutSession } from '@/types';
 import { generateId } from '@/lib/id';
 
 interface SessionTemplateExercise {
@@ -12,120 +16,27 @@ interface SessionTemplateExercise {
   intensityTag: string | null;
 }
 
+// -----------------------------------------------------
+// BEBAN AWAL V2.0 (Telah disesuaikan agar realistis untuk Intermediate)
+// -----------------------------------------------------
 const SESSION_TEMPLATES: Record<Exclude<SessionType, 'FullBody'>, SessionTemplateExercise[]> = {
   Push: [
-    {
-      exerciseId: 'a1111111-1111-1111-1111-111111111111',
-      exerciseName: 'Dumbbell Floor Press',
-      equipmentType: 'Dumbbell',
-      targetWeight: 18,
-      targetReps: 8,
-      targetSets: 4,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'a2222222-2222-2222-2222-222222222222',
-      exerciseName: 'One-Arm Shoulder Press',
-      equipmentType: 'Dumbbell',
-      targetWeight: 12,
-      targetReps: 10,
-      targetSets: 3,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'a3333333-3333-3333-3333-333333333333',
-      exerciseName: 'Incline Push-up',
-      equipmentType: 'Bodyweight',
-      targetWeight: 0,
-      targetReps: 12,
-      targetSets: 3,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'a4444444-4444-4444-4444-444444444444',
-      exerciseName: 'Resistance Band Tricep Extension',
-      equipmentType: 'Resistance Band',
-      targetWeight: 0,
-      targetReps: 15,
-      targetSets: 3,
-      intensityTag: null,
-    },
+    { exerciseId: 'a1111111-1111-1111-1111-111111111111', exerciseName: 'Dumbbell Floor Press', equipmentType: 'Dumbbell', targetWeight: 14, targetReps: 8, targetSets: 4, intensityTag: null },
+    { exerciseId: 'a2222222-2222-2222-2222-222222222222', exerciseName: 'One-Arm Shoulder Press', equipmentType: 'Dumbbell', targetWeight: 10, targetReps: 10, targetSets: 3, intensityTag: null },
+    { exerciseId: 'a3333333-3333-3333-3333-333333333333', exerciseName: 'Incline Push-up', equipmentType: 'Bodyweight', targetWeight: 0, targetReps: 12, targetSets: 3, intensityTag: null },
+    { exerciseId: 'a4444444-4444-4444-4444-444444444444', exerciseName: 'Band Tricep Extension', equipmentType: 'Resistance Band', targetWeight: 0, targetReps: 15, targetSets: 3, intensityTag: null },
   ],
   Pull: [
-    {
-      exerciseId: 'b1111111-1111-1111-1111-111111111111',
-      exerciseName: 'Pull-up / Band Assisted Pull-up',
-      equipmentType: 'Bodyweight',
-      targetWeight: 0,
-      targetReps: 6,
-      targetSets: 4,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'b2222222-2222-2222-2222-222222222222',
-      exerciseName: 'One-Arm Dumbbell Row',
-      equipmentType: 'Dumbbell',
-      targetWeight: 18,
-      targetReps: 8,
-      targetSets: 4,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'b3333333-3333-3333-3333-333333333333',
-      exerciseName: 'Resistance Band Face Pull',
-      equipmentType: 'Resistance Band',
-      targetWeight: 0,
-      targetReps: 15,
-      targetSets: 3,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'b4444444-4444-4444-4444-444444444444',
-      exerciseName: 'Dumbbell Curl',
-      equipmentType: 'Dumbbell',
-      targetWeight: 12,
-      targetReps: 10,
-      targetSets: 3,
-      intensityTag: null,
-    },
+    { exerciseId: 'b1111111-1111-1111-1111-111111111111', exerciseName: 'Pull-up / Band Assisted', equipmentType: 'Bodyweight', targetWeight: 0, targetReps: 6, targetSets: 4, intensityTag: null },
+    { exerciseId: 'b2222222-2222-2222-2222-222222222222', exerciseName: 'One-Arm Dumbbell Row', equipmentType: 'Dumbbell', targetWeight: 16, targetReps: 8, targetSets: 4, intensityTag: null },
+    { exerciseId: 'b3333333-3333-3333-3333-333333333333', exerciseName: 'Resistance Band Face Pull', equipmentType: 'Resistance Band', targetWeight: 0, targetReps: 15, targetSets: 3, intensityTag: null },
+    { exerciseId: 'b4444444-4444-4444-4444-444444444444', exerciseName: 'Dumbbell Curl', equipmentType: 'Dumbbell', targetWeight: 8, targetReps: 10, targetSets: 3, intensityTag: null },
   ],
   Legs: [
-    {
-      exerciseId: 'c1111111-1111-1111-1111-111111111111',
-      exerciseName: 'Goblet Squat',
-      equipmentType: 'Dumbbell',
-      targetWeight: 22,
-      targetReps: 8,
-      targetSets: 4,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'c2222222-2222-2222-2222-222222222222',
-      exerciseName: 'Bulgarian Split Squat',
-      equipmentType: 'Dumbbell',
-      targetWeight: 12,
-      targetReps: 8,
-      targetSets: 3,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'c3333333-3333-3333-3333-333333333333',
-      exerciseName: 'Romanian Deadlift',
-      equipmentType: 'Dumbbell',
-      targetWeight: 20,
-      targetReps: 8,
-      targetSets: 3,
-      intensityTag: null,
-    },
-    {
-      exerciseId: 'c4444444-4444-4444-4444-444444444444',
-      exerciseName: 'Glute Bridge',
-      equipmentType: 'Bodyweight',
-      targetWeight: 0,
-      targetReps: 15,
-      targetSets: 3,
-      intensityTag: null,
-    },
+    { exerciseId: 'c1111111-1111-1111-1111-111111111111', exerciseName: 'Goblet Squat', equipmentType: 'Dumbbell', targetWeight: 18, targetReps: 8, targetSets: 4, intensityTag: null },
+    { exerciseId: 'c2222222-2222-2222-2222-222222222222', exerciseName: 'Bulgarian Split Squat', equipmentType: 'Dumbbell', targetWeight: 12, targetReps: 8, targetSets: 3, intensityTag: null },
+    { exerciseId: 'c3333333-3333-3333-3333-333333333333', exerciseName: 'Romanian Deadlift', equipmentType: 'Dumbbell', targetWeight: 16, targetReps: 8, targetSets: 3, intensityTag: null },
+    { exerciseId: 'c4444444-4444-4444-4444-444444444444', exerciseName: 'Glute Bridge', equipmentType: 'Bodyweight', targetWeight: 0, targetReps: 15, targetSets: 3, intensityTag: null },
   ],
 };
 
@@ -146,32 +57,6 @@ export function getNextSessionType(currentType?: SessionType): SessionType {
   if (currentType === 'Pull') return 'Legs';
   if (currentType === 'Legs') return 'Push';
   return 'Push';
-}
-
-export function getRecoveryDaysForSession(session: WorkoutSession): number {
-  const totalSets = session.exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
-  const completedSets = session.exercises.reduce(
-    (sum, ex) => sum + ex.realizedSets.filter((s) => s.isCompleted).length,
-    0
-  );
-
-  const avgRepsRatio = session.exercises.reduce((sum, ex) => {
-    const completed = ex.realizedSets.filter((s) => s.isCompleted);
-    if (!completed.length) return sum + 0;
-    const avgReps = completed.reduce((acc, s) => acc + s.actualReps, 0) / completed.length;
-    return sum + Math.min(1, avgReps / ex.targetReps);
-  }, 0) / session.exercises.length;
-
-  const needsDeload = session.exercises.some((ex) => {
-    const next = calculateNextSessionTarget(ex, 20);
-    return (next.targetWeight ?? ex.targetWeight) < ex.targetWeight;
-  });
-
-  if (needsDeload || completedSets / Math.max(1, totalSets) < 0.75 || avgRepsRatio < 0.85) {
-    return 2;
-  }
-
-  return 1;
 }
 
 export function formatSupabaseSession(sessionData: any): WorkoutSession {
@@ -202,23 +87,47 @@ export function formatSupabaseSession(sessionData: any): WorkoutSession {
   } as WorkoutSession;
 }
 
-export function buildWorkoutSession(sessionType: SessionType, date: string, previousSession?: WorkoutSession): WorkoutSession {
+export function buildWorkoutSession(
+  sessionType: SessionType, 
+  date: string, 
+  previousSession?: WorkoutSession,
+  userProfile?: { experience_level: string; max_dumbbell_weight: number }
+): WorkoutSession {
   const previousExercisesById = previousSession
     ? Object.fromEntries(previousSession.exercises.map((ex) => [ex.exerciseId, ex]))
     : {} as Record<string, ExerciseTarget>;
 
   const exercises: ExerciseTarget[] = SESSION_TEMPLATES[sessionType].map((source) => {
     const previousExercise = previousExercisesById[source.exerciseId];
+    
+    // --- SMART INITIAL WEIGHT LOGIC ---
+    let startingWeight = source.targetWeight;
+    
+    // Jika tidak ada sesi sebelumnya (baru pertama kali main) DAN ada data profil dari DB
+    if (!previousExercise && userProfile) {
+      if (userProfile.experience_level === 'Beginner') {
+        startingWeight = Math.floor(source.targetWeight * 0.6); // Beginner: Beban dipotong 40%
+      } else if (userProfile.experience_level === 'Advanced') {
+        startingWeight = Math.floor(source.targetWeight * 1.3); // Advanced: Beban ditambah 30%
+      }
+      
+      // Jika alat yang digunakan adalah Dumbbell, pastikan tidak menyuruh lebih dari batas kosan
+      if (source.equipmentType === 'Dumbbell') {
+        startingWeight = Math.min(startingWeight, userProfile.max_dumbbell_weight);
+      }
+    }
+
+    // Auto-Regulation: Hitung target berikutnya berdasarkan sesi lalu (jika ada)
     const nextTargets = previousExercise
-      ? calculateNextSessionTarget(previousExercise, 20)
-      : {
-          targetWeight: source.targetWeight,
-          targetReps: source.targetReps,
-          targetSets: source.targetSets,
-          intensityTag: source.intensityTag,
+      ? calculateNextSessionTarget(previousExercise, userProfile?.max_dumbbell_weight || 20)
+      : { 
+          targetWeight: startingWeight, 
+          targetReps: source.targetReps, 
+          targetSets: source.targetSets, 
+          intensityTag: source.intensityTag 
         };
 
-    const targetWeight = nextTargets.targetWeight ?? source.targetWeight;
+    const targetWeight = nextTargets.targetWeight ?? startingWeight;
     const targetReps = nextTargets.targetReps ?? source.targetReps;
     const targetSets = nextTargets.targetSets ?? source.targetSets;
     const intensityTag = nextTargets.intensityTag ?? source.intensityTag ?? null;
@@ -227,15 +136,15 @@ export function buildWorkoutSession(sessionType: SessionType, date: string, prev
       exerciseId: source.exerciseId,
       exerciseName: source.exerciseName,
       equipmentType: source.equipmentType,
-      targetWeight,
-      targetReps,
-      targetSets,
+      targetWeight, 
+      targetReps, 
+      targetSets, 
       intensityTag,
       realizedSets: Array.from({ length: targetSets }, (_, index) => ({
         id: generateId(),
         setNumber: index + 1,
-        actualWeight: targetWeight,
-        actualReps: targetReps,
+        actualWeight: 0, // Dikosongkan agar UI bersih, nanti otomatis terisi saat dicentang
+        actualReps: 0,
         isCompleted: false,
       })),
     };

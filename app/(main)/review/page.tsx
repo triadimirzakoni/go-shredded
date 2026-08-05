@@ -1,123 +1,159 @@
-// @ts-nocheck
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
-import { useChat } from '@ai-sdk/react';
-import { Camera, Send, Activity, ArrowRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, TrendingUp, Timer, Utensils, AlertCircle, ArrowRight } from 'lucide-react';
+
+interface ReportData {
+  score: number;
+  recoveryHours: number;
+  volumeShift: number;
+  highlights: string[];
+  coachVerdict: string;
+  nutrition: string;
+}
 
 export default function ReviewPage() {
   const { currentSession } = useWorkoutStore();
   const router = useRouter();
-  
-  const { messages, input, handleInputChange, handleSubmit, append, isLoading } = useChat({
-    api: '/api/chat',
-    body: {
-      // Kirim data workout terakhir sebagai konteks untuk AI
-      workoutData: currentSession?.exercises.map(ex => ({
-        name: ex.exerciseName,
-        target: `${ex.targetSets}x${ex.targetReps} @${ex.targetWeight}kg`,
-        actual: ex.realizedSets.map(s => `${s.actualReps}reps @${s.actualWeight}kg`).join(', ')
-      }))
-    }
-  }) as any;
-
-  const hasTriggeredAI = useRef(false);
+  const [report, setReport] = useState<ReportData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Trigger AI otomatis saat halaman dibuka pertama kali
-    if (!hasTriggeredAI.current && currentSession) {
-      append({
-        role: 'user',
-        content: 'Evaluasi hasil workout saya hari ini!'
-      });
-      hasTriggeredAI.current = true;
+    async function fetchReport() {
+      if (!currentSession) return;
+      
+      try {
+        const payload = {
+          workoutData: currentSession.exercises.map(ex => ({
+            name: ex.exerciseName,
+            target: `${ex.targetSets} sets x ${ex.targetReps} reps @ ${ex.targetWeight}kg`,
+            actual: ex.realizedSets.filter(s => s.isCompleted).map(s => `${s.actualReps} reps @ ${s.actualWeight}kg`)
+          }))
+        };
+
+        const res = await fetch('/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          setReport(data);
+        }
+      } catch (error) {
+        console.error("Gagal load report", error);
+      } finally {
+        setIsLoading(false);
+      }
     }
-  }, [currentSession, append]);
+
+    fetchReport();
+  }, [currentSession]);
 
   if (!currentSession) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.14),_transparent_35%),_#020617] px-6 text-center text-white">
-        <div className="rounded-[2rem] border border-zinc-800 bg-zinc-950/85 p-8 shadow-[0_30px_70px_rgba(0,0,0,0.24)]">
-          <p className="text-lg font-semibold">Tidak ada data workout aktif.</p>
-          <button onClick={() => router.push('/')} className="mt-5 rounded-2xl bg-white px-5 py-3 font-black text-black transition hover:opacity-90">Kembali ke Home</button>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-black px-5 text-white">
+        <p className="text-zinc-500">Tidak ada data sesi aktif.</p>
+        <button onClick={() => router.push('/')} className="mt-4 font-bold text-emerald-500 hover:text-emerald-400">Kembali ke Home</button>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.15),_transparent_40%),_#020617] text-white">
+        <div className="relative flex items-center justify-center">
+          <div className="absolute h-24 w-24 animate-ping rounded-full bg-emerald-500/20"></div>
+          <div className="h-16 w-16 animate-spin rounded-full border-4 border-zinc-800 border-t-emerald-500"></div>
         </div>
+        <h2 className="mt-8 text-xl font-black uppercase tracking-widest text-white">AI Coach Analyzing</h2>
+        <p className="mt-2 text-sm font-semibold text-zinc-500">Evaluating your performance data...</p>
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.14),_transparent_35%),_#020617] text-white flex flex-col">
-      <div className="border-b border-zinc-800 bg-zinc-950/90 p-5 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-[0.35em] text-emerald-400/70">Review Session</p>
-              <h2 className="mt-2 text-2xl font-black">Coach Feedback</h2>
-            </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-sm text-zinc-300">
-              {currentSession.routineName}
-            </div>
-          </div>
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_50%),_#020617] pb-32 text-white">
+      <div className="mx-auto max-w-2xl px-5 pt-12">
+        
+        {/* Title */}
+        <div className="text-center">
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-500">Session Complete</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Coach Report</h1>
+        </div>
 
-          <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-900/80 p-4">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[0.25em] text-zinc-400">
-              <Activity className="text-emerald-400" size={16} /> Log Body Metrics
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-bold uppercase tracking-[0.25em] text-zinc-500">Bodyweight (kg)</label>
-                <input type="number" placeholder="e.g. 70" className="mt-2 w-full rounded-2xl border border-zinc-700 bg-zinc-950/80 p-3 text-white outline-none transition focus:border-emerald-500" />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-[0.25em] text-zinc-500">Waist (cm)</label>
-                <input type="number" placeholder="e.g. 80" className="mt-2 w-full rounded-2xl border border-zinc-700 bg-zinc-950/80 p-3 text-white outline-none transition focus:border-emerald-500" />
-              </div>
+        {/* Score Card */}
+        <div className="mt-8 flex flex-col items-center justify-center rounded-[2rem] border border-zinc-800/80 bg-zinc-900/50 p-8 shadow-[0_20px_60px_rgba(0,0,0,0.4)] backdrop-blur-md">
+          <div className="relative flex h-32 w-32 items-center justify-center rounded-full border-[6px] border-zinc-800 bg-black shadow-[0_0_40px_rgba(16,185,129,0.15)]">
+            {/* SVG Progress Circle (Simplified for 0-100 logic) */}
+            <svg className="absolute inset-0 h-full w-full -rotate-90 transform" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="46" fill="transparent" stroke="currentColor" strokeWidth="8" className="text-emerald-500/20" />
+              <circle cx="50" cy="50" r="46" fill="transparent" stroke="currentColor" strokeWidth="8" className="text-emerald-500 transition-all duration-1000 ease-out" strokeDasharray={`${(report?.score || 0) * 2.89} 289`} />
+            </svg>
+            <div className="text-center">
+              <span className="text-4xl font-black text-white">{report?.score || 0}</span>
             </div>
-            <button className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-950/80 px-4 py-3 font-semibold text-zinc-200 transition hover:bg-zinc-800">
-              <Camera size={18} /> Upload Progress Photo
-            </button>
           </div>
+          <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Overall Performance</p>
+        </div>
+
+        {/* Highlight Stats */}
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 p-5 shadow-lg">
+            <TrendingUp className="mb-3 text-emerald-500" size={24} />
+            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Volume Shift</p>
+            <p className="mt-1 text-2xl font-black text-white">
+              {report?.volumeShift && report.volumeShift > 0 ? '+' : ''}{report?.volumeShift || 0}%
+            </p>
+          </div>
+          <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 p-5 shadow-lg">
+            <Timer className="mb-3 text-blue-500" size={24} />
+            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Est. Recovery</p>
+            <p className="mt-1 text-2xl font-black text-white">{report?.recoveryHours || 48}h</p>
+          </div>
+        </div>
+
+        {/* Highlights List */}
+        <div className="mt-8">
+          <h3 className="mb-4 text-xs font-black uppercase tracking-[0.25em] text-zinc-500">Key Takeaways</h3>
+          <div className="space-y-3">
+            {report?.highlights?.map((hl, idx) => (
+              <div key={idx} className="flex items-start gap-3 rounded-2xl border border-zinc-800/60 bg-zinc-950/50 p-4">
+                <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-500" size={18} />
+                <p className="text-sm font-semibold leading-relaxed text-zinc-200">{hl}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Coach Verdict */}
+        <div className="relative mt-8 overflow-hidden rounded-[2rem] border border-emerald-500/20 bg-emerald-500/5 p-6 sm:p-8">
+          <div className="absolute -right-4 -top-4 text-emerald-500/10"><AlertCircle size={120} /></div>
+          <h3 className="relative flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-emerald-400">
+            <AlertCircle size={16} /> Coach's Verdict
+          </h3>
+          <p className="relative mt-4 text-sm leading-relaxed text-zinc-300">
+            {report?.coachVerdict || "Sesi yang solid. Istirahat cukup dan kita lanjut progression minggu depan."}
+          </p>
+        </div>
+
+        {/* Nutrition */}
+        <div className="mt-4 rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 p-5">
+          <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-zinc-500">
+            <Utensils size={14} /> Nutrition Advice
+          </h3>
+          <p className="mt-2 text-sm font-medium text-zinc-300">{report?.nutrition || "Konsumsi protein yang cukup."}</p>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5 pb-36">
-        <div className="mx-auto flex max-w-5xl flex-col gap-4">
-          {messages.map((m: any) => (
-            <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[90%] rounded-[1.5rem] p-4 text-sm leading-relaxed ${m.role === 'user' ? 'bg-white text-black rounded-br-none' : 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-50 rounded-bl-none'}`}>
-                <span className="mb-2 block text-[10px] font-black uppercase tracking-[0.3em] opacity-70">
-                  {m.role === 'user' ? 'You' : 'Coach'}
-                </span>
-                <p>{m.content}</p>
-              </div>
-            </div>
-          ))}
-          {isLoading && (
-            <div className="text-sm text-zinc-500 animate-pulse">Coach is typing...</div>
-          )}
-        </div>
-      </div>
-
-      <div className="sticky bottom-0 border-t border-zinc-800 bg-zinc-950/95 p-4 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl flex-col gap-3">
-          <form onSubmit={handleSubmit} className="relative">
-            <input
-              value={input}
-              onChange={handleInputChange}
-              placeholder="Tanya coach tentang form atau nutrisi..."
-              className="w-full rounded-[1.25rem] border border-zinc-800 bg-zinc-900/90 py-4 pr-14 pl-4 text-sm text-white outline-none transition focus:border-emerald-500"
-            />
-            <button type="submit" disabled={isLoading || !input} className="absolute right-2 top-2 rounded-2xl bg-emerald-500 p-2 text-black transition disabled:opacity-50">
-              <Send size={18} />
-            </button>
-          </form>
-
-          <button onClick={() => router.push('/progress')} className="flex items-center justify-center gap-2 rounded-[1.25rem] bg-white px-4 py-4 text-lg font-black text-black transition hover:opacity-90">
-            SAVE & VIEW PROGRESS <ArrowRight size={20} />
-          </button>
-        </div>
+      {/* Sticky Bottom Action */}
+      <div className="fixed bottom-0 left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl">
+        <button onClick={() => router.push('/progress')} className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black transition-all active:scale-[0.98]">
+          View Progress Dashboard <ArrowRight size={18} />
+        </button>
       </div>
     </main>
   );

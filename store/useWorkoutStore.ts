@@ -1,68 +1,90 @@
-// ==========================================
-// src/store/useWorkoutStore.ts
-// ==========================================
 import { create } from 'zustand';
 import { WorkoutSession } from '@/types';
 
 interface WorkoutStore {
   currentSession: WorkoutSession | null;
+  restTimer: number; // Dalam detik
+  isResting: boolean;
+  
   startSession: (session: WorkoutSession) => void;
   toggleSetComplete: (exerciseId: string, setId: string) => void;
   updateSetRealization: (exerciseId: string, setId: string, field: 'actualWeight' | 'actualReps', value: number) => void;
+  
+  // Timer Actions
+  startRestTimer: (seconds: number) => void;
+  stopRestTimer: () => void;
+  tickTimer: () => void;
+  adjustTimer: (seconds: number) => void;
+
   finishWorkout: () => void;
 }
 
-export const useWorkoutStore = create<WorkoutStore>((set) => ({
+export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   currentSession: null,
+  restTimer: 0,
+  isResting: false,
 
-  // Memasukkan data target hari ini ke dalam state
-  startSession: (session) => set({ currentSession: session }),
+  startSession: (session) => set({ currentSession: session, restTimer: 0, isResting: false }),
 
-  // Frictionless Input: Klik 1x langsung centang (Diasumsikan Actual = Target jika tidak diubah)
-  toggleSetComplete: (exerciseId, setId) => set((state) => {
-    if (!state.currentSession) return state;
+  toggleSetComplete: (exerciseId, setId) => {
+    set((state) => {
+      if (!state.currentSession) return state;
 
-    const newExercises = state.currentSession.exercises.map(ex => {
-      if (ex.exerciseId !== exerciseId) return ex;
+      let justCompleted = false;
 
-      const newSets = ex.realizedSets.map(s => {
-        if (s.id !== setId) return s;
-        const willComplete = !s.isCompleted;
-        return {
-          ...s,
-          isCompleted: willComplete,
-          actualWeight: willComplete && s.actualWeight === 0 ? ex.targetWeight : s.actualWeight,
-          actualReps: willComplete && s.actualReps === 0 ? ex.targetReps : s.actualReps,
-        };
+      const newExercises = state.currentSession.exercises.map(ex => {
+        if (ex.exerciseId !== exerciseId) return ex;
+        const newSets = ex.realizedSets.map(s => {
+          if (s.id !== setId) return s;
+          const willComplete = !s.isCompleted;
+          if (willComplete) justCompleted = true; // Flag untuk trigger timer
+          
+          return {
+            ...s,
+            isCompleted: willComplete,
+            actualWeight: willComplete && s.actualWeight === 0 ? ex.targetWeight : s.actualWeight,
+            actualReps: willComplete && s.actualReps === 0 ? ex.targetReps : s.actualReps,
+          };
+        });
+        return { ...ex, realizedSets: newSets };
       });
 
-      return { ...ex, realizedSets: newSets };
+      return { currentSession: { ...state.currentSession, exercises: newExercises } };
     });
 
-    return { currentSession: { ...state.currentSession, exercises: newExercises } };
-  }),
+    // Jalankan timer otomatis 90 detik jika set baru saja dicentang
+    if (get().currentSession) {
+      get().startRestTimer(90);
+    }
+  },
 
-  // Jika user gagal/melebihi target, mereka bisa ubah angkanya
   updateSetRealization: (exerciseId, setId, field, value) => set((state) => {
     if (!state.currentSession) return state;
-
     const newExercises = state.currentSession.exercises.map(ex => {
       if (ex.exerciseId !== exerciseId) return ex;
-
       const newSets = ex.realizedSets.map(s => {
         if (s.id !== setId) return s;
-        return { ...s, [field]: Math.max(0, value) }; // Tidak boleh minus
+        return { ...s, [field]: Math.max(0, value) };
       });
-
       return { ...ex, realizedSets: newSets };
     });
-
     return { currentSession: { ...state.currentSession, exercises: newExercises } };
   }),
+
+  // --- TIMER LOGIC ---
+  startRestTimer: (seconds) => set({ restTimer: seconds, isResting: true }),
+  stopRestTimer: () => set({ restTimer: 0, isResting: false }),
+  tickTimer: () => set((state) => {
+    if (state.restTimer <= 1) return { restTimer: 0, isResting: false };
+    return { restTimer: state.restTimer - 1 };
+  }),
+  adjustTimer: (seconds) => set((state) => ({ 
+    restTimer: Math.max(0, state.restTimer + seconds),
+    isResting: Math.max(0, state.restTimer + seconds) > 0 
+  })),
 
   finishWorkout: () => set((state) => {
     if (!state.currentSession) return state;
-    return { currentSession: { ...state.currentSession, isFinished: true } };
-    // Nanti di komponen, efek isFinished = true akan men-trigger push ke Supabase & panggil AI
+    return { currentSession: { ...state.currentSession, isFinished: true }, isResting: false, restTimer: 0 };
   }),
 }));
