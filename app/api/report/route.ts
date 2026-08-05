@@ -2,22 +2,22 @@ import { generateObject } from 'ai';
 import { google } from '@ai-sdk/google';
 import { z } from 'zod';
 
-export const maxDuration = 30;
+export const runtime = 'edge';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const workoutData = body.workoutData;
 
-    // Pastikan API Key ada
     if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-      console.error("API KEY HILANG!");
-      return Response.json({ error: "Missing API Key" }, { status: 500 });
+      console.error("API KEY HILANG DI VERCEL!");
+      throw new Error("Missing API Key");
     }
 
     const result = await generateObject({
-      model: google('gemini-1.5-flash'),
-      // Gunakan schema yang sangat sederhana agar AI tidak bingung
+      // 🟢 MENGGUNAKAN MODEL TERBARU SESUAI SCREENSHOT
+      model: google('gemini-flash-latest'), 
+      
       schema: z.object({
         score: z.number(),
         recoveryHours: z.number(),
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       Bandingkan 'target' dengan 'actual'.
       Jika actual memenuhi target, berikan skor 90-100.
       Jika actual kurang, berikan skor 60-80.
-      Berikan 3 highlights, coachVerdict singkat, dan saran nutrition.
+      Berikan 3 highlights singkat (pakai bahasa Indonesia), coachVerdict (1 paragraf memotivasi), dan saran nutrition.
       
       Data Workout Hari Ini:
       ${JSON.stringify(workoutData)}
@@ -40,15 +40,14 @@ export async function POST(req: Request) {
     return Response.json(result.object);
 
   } catch (error: any) {
-    // TANGKAP ERROR DAN PRINT KE TERMINAL SERVER
     console.error("🔥 AI Report Error Catch:", error.message || error);
     
-    // Jangan return 500, kembalikan JSON Fallback agar UI tidak blank/gagal
+    // Teks Fallback
     return Response.json({
       score: 85,
       recoveryHours: 48,
       volumeShift: 0,
-      highlights: ["Data berhasil disimpan.", "Menunggu sinkronisasi AI berikutnya."],
+      highlights: ["Latihan diselesaikan", "Cek koneksi model AI"],
       coachVerdict: "Sistem AI sedang sibuk. Tapi datamu aman. Lanjutkan latihanmu besok!",
       nutrition: "Tetap konsisten."
     });
