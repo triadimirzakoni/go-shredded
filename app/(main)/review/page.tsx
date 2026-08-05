@@ -40,9 +40,12 @@ export default function ReviewPage() {
         });
 
         if (res.ok) {
-          const data = await res.json();
-          setReport(data);
-        }
+  const data = await res.json();
+  console.log("🔥 HASIL DARI AI GEMINI:", data); // <--- TAMBAH INI
+  setReport(data);
+} else {
+  console.error("🚨 API ERROR:", await res.text());
+}
       } catch (error) {
         console.error("Gagal load report", error);
       } finally {
