@@ -36,6 +36,7 @@ export function useFetchTodayWorkout() {
         .eq('is_finished', false)
         .gte('date', `${today}T00:00:00Z`)
         .lte('date', `${today}T23:59:59Z`)
+        .limit(1)
         .maybeSingle();
 
       if (sessionError) {
