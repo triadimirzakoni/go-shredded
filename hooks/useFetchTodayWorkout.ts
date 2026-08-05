@@ -15,33 +15,30 @@ export function useFetchTodayWorkout() {
     setIsLoading(true);
     
     try {
-      // AMBIL PROFIL USER DULU
-      const { data: profile } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('id', DUMMY_USER_ID)
-        .single();
+      const { data: profile } = await supabase.from('user_profiles').select('*').eq('id', DUMMY_USER_ID).single();
 
-      // Cek sesi hari ini
       const today = new Date().toISOString().split('T')[0];
-      const { data: sessionData, error: sessionError } = await supabase
+
+      // 1. CEK DULU: Apakah hari ini sudah ada sesi (baik yang belum selesai ATAUPUN yang sudah selesai)?
+      const { data: todaySession, error: sessionError } = await supabase
         .from('workout_sessions')
-        .select(`id, date, routine_name, is_finished, exercise_targets (id, target_weight, target_reps, target_sets, intensity_tag, exercises (id, name, equipment_type), set_records (id, set_number, actual_weight, actual_reps, is_completed))`)
+        .select(`id, date, routine_name, is_finished, ai_score, recovery_hours_needed, ai_highlights, ai_feedback, exercise_targets (id, target_weight, target_reps, target_sets, intensity_tag, exercises (id, name, equipment_type), set_records (id, set_number, actual_weight, actual_reps, is_completed))`)
         .eq('user_id', DUMMY_USER_ID)
-        .eq('is_finished', false)
         .gte('date', `${today}T00:00:00Z`)
         .lte('date', `${today}T23:59:59Z`)
+        .order('date', { ascending: false })
         .limit(1)
         .maybeSingle();
 
       if (sessionError) throw sessionError;
 
-      if (sessionData) {
+      // JIKA HARI INI SUDAH ADA SESI (Baik lagi jalan atau sudah beres)
+      if (todaySession) {
         setIsLoading(false);
-        return formatSupabaseSession(sessionData);
+        return formatSupabaseSession(todaySession);
       }
 
-      // BUAT SESI BARU JIKA TIDAK ADA
+      // 2. JIKA HARI INI KOSONG (Belum olahraga sama sekali hari ini): Baru generate sesi baru.
       const { data: lastFinishedSession } = await supabase
         .from('workout_sessions')
         .select(`routine_name`)
@@ -66,11 +63,8 @@ export function useFetchTodayWorkout() {
         .maybeSingle();
 
       const previousSession = lastSameTypeSession ? formatSupabaseSession(lastSameTypeSession) : undefined;
-      
-      // PANGGIL GENERATOR DENGAN PROFIL USER
       const nextSession = buildWorkoutSession(nextSessionType, new Date().toISOString(), previousSession, profile);
 
-      // Save ke Database...
       await supabase.from('workout_sessions').insert({
         id: nextSession.id, user_id: DUMMY_USER_ID, date: nextSession.date, routine_name: nextSession.routineName, is_finished: false,
       });
@@ -91,7 +85,7 @@ export function useFetchTodayWorkout() {
       return nextSession;
 
     } catch (error) {
-      setError('Gagal mengakses data. Coba refresh halaman.');
+      setError('Gagal mengakses data.');
       setIsLoading(false);
       return null;
     }
