@@ -1,83 +1,92 @@
 'use client';
-
-import { useRouter } from 'next/navigation';
-import { Target, ArrowLeft, Trophy, Zap, Activity } from 'lucide-react';
 import VolumeChart from '@/components/progress/VolumeChart';
+import { History, Target, ArrowLeft, Maximize, Activity } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 
 export default function ProgressPage() {
-  const router = useRouter();
+  const [metrics, setMetrics] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Data Dummy untuk Dashboard (Nanti bisa disambung ke Supabase jika ada waktu)
-  const currentBenchMax = Math.round(14 * (1 + 8/30)); // 1RM formula
-  const currentRowMax = Math.round(16 * (1 + 8/30));
+  useEffect(() => {
+    async function loadMetrics() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        // Ambil semua data metrik user, urutkan dari yang terlama
+        const { data } = await supabase
+          .from('body_metrics')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('date', { ascending: true });
+        if (data) setMetrics(data);
+      }
+      setLoading(false);
+    }
+    loadMetrics();
+  }, []);
+
+  // Logika: Cari foto pertama (Day 1) dan foto terakhir (Current)
+  const photos = metrics.filter(m => m.photo_url);
+  const day1Photo = photos.length > 0 ? photos[0].photo_url : null;
+  const latestPhoto = photos.length > 1 ? photos[photos.length - 1].photo_url : day1Photo;
+  
+  // Ambil metrik BB terbaru
+  const latestWeight = metrics.length > 0 ? metrics[metrics.length - 1].body_weight : '--';
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_40%),_#020617] pb-32 text-white">
-      
-      {/* Header */}
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.14),_transparent_35%),_#020617] text-white pb-28">
       <div className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/95 p-4 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center gap-4">
-          <button onClick={() => router.push('/')} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-zinc-800 bg-zinc-900 transition hover:bg-zinc-800">
-            <ArrowLeft size={18} />
-          </button>
-          <div>
-            <h1 className="text-xl font-black text-white">Your Progress</h1>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500">Coach Dashboard</p>
-          </div>
-        </div>
+        <h1 className="text-xl font-black text-white ml-2">Dashboard</h1>
       </div>
 
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-5">
         
-        {/* Top Stats */}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 p-5">
-            <Target className="mb-3 text-emerald-500" size={22} />
-            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Current Streak</p>
-            <p className="mt-1 text-3xl font-black text-white">3 Days</p>
+        {/* STATS */}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-950/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
+            <Activity className="mb-3 text-emerald-400" size={20} />
+            <p className="text-xs font-black uppercase tracking-[0.25em] text-zinc-500">Current Bodyweight</p>
+            <p className="mt-2 text-3xl font-black text-white">{latestWeight} <span className="text-lg text-zinc-500">kg</span></p>
           </div>
-          <div className="rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/10 p-5">
-            <Trophy className="mb-3 text-emerald-400" size={22} />
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/70">Floor Press 1RM</p>
-            <div className="mt-1 flex items-baseline gap-1">
-              <p className="text-3xl font-black text-emerald-400">{currentBenchMax}</p>
-              <p className="text-sm font-bold text-emerald-500/50">kg</p>
-            </div>
+          <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-950/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
+            <Target className="mb-3 text-emerald-400" size={20} />
+            <p className="text-xs font-black uppercase tracking-[0.25em] text-zinc-500">Current Streak</p>
+            <p className="mt-2 text-3xl font-black text-white">🔥 Active</p>
           </div>
         </div>
 
-        {/* AI Prediction Card */}
-        <div className="relative overflow-hidden rounded-[2rem] border border-zinc-800 bg-zinc-900/50 p-6 shadow-xl">
-          <div className="absolute -right-4 -top-4 text-emerald-500/5"><Activity size={100} /></div>
-          <h3 className="relative flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-emerald-400">
-            <Zap size={16} fill="currentColor" /> AI Prediction
+        {/* GRAFIK VOLUME YG TADI KITA BUAT */}
+        <VolumeChart />
+
+        {/* 📸 TRANSFORMATION PHOTOS */}
+        <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-950/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
+          <h3 className="mb-4 flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-zinc-500">
+            <History size={16} /> Transformation
           </h3>
-          <div className="relative mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-sm font-medium text-zinc-400">Est. Dumbbell Row Max</p>
-              <p className="mt-1 text-2xl font-black text-white">{currentRowMax}kg <span className="text-xs text-zinc-500">in 1 month</span></p>
+          <div className="grid grid-cols-2 gap-3">
+            {/* Foto Day 1 */}
+            <div className="relative flex aspect-[3/4] items-center justify-center rounded-[1.25rem] border border-zinc-800 bg-zinc-900/80 overflow-hidden">
+              <div className="absolute top-2 left-2 z-10 rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold">DAY 1</div>
+              {day1Photo ? (
+                <img src={day1Photo} alt="Day 1" className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-zinc-500 text-xs">No Photo</span>
+              )}
             </div>
-            <div>
-              <p className="text-sm font-medium text-zinc-400">Hypertrophy Goal</p>
-              <p className="mt-1 text-sm font-bold text-white">Target volume 6000kg minggu depan untuk memicu muscle growth optimal.</p>
+            
+            {/* Foto Current */}
+            <div className="relative flex aspect-[3/4] items-center justify-center rounded-[1.25rem] border border-emerald-500/30 bg-emerald-500/10 overflow-hidden">
+              <div className="absolute top-2 left-2 z-10 rounded-md bg-emerald-500 px-2 py-1 text-[10px] font-bold text-black">LATEST</div>
+              {latestPhoto ? (
+                <img src={latestPhoto} alt="Latest" className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-emerald-500/50 text-xs">No Photo</span>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Volume Chart */}
-        <div className="pt-2">
-          <VolumeChart />
-        </div>
-
       </div>
-
-      {/* Sticky Bottom Action */}
-      <div className="fixed bottom-0 left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl">
-        <button onClick={() => router.push('/')} className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black transition-all active:scale-[0.98]">
-          Back To Today Workout
-        </button>
-      </div>
-
     </main>
   );
 }
