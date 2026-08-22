@@ -12,22 +12,29 @@ export default function HistoryPage() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
+useEffect(() => {
     async function fetchHistory() {
-      // Ambil semua workout yang sudah selesai, urutkan dari yang terbaru
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+
       const { data } = await supabase
         .from('workout_sessions')
         .select('id, date, routine_name, ai_score')
-        .eq('user_id', DUMMY_USER_ID)
+        .eq('user_id', user.id)
         .eq('is_finished', true)
-        .order('date', { ascending: false });
+        .order('date', { ascending: false })
+        // 🟢 FIX CACHING: Abaikan cache lokal, paksa ambil dari server
+        .setHeader('Cache-Control', 'no-cache'); 
 
       if (data) setSessions(data);
       setIsLoading(false);
     }
     fetchHistory();
-  }, []);
-
+  }, [router]); // Tambahkan router di dependency array
+  
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_40%),_#020617] pb-32 text-white">
       <div className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/95 p-4 backdrop-blur-xl">
