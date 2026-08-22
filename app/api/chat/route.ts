@@ -36,8 +36,8 @@ export async function POST(req: Request) {
       messages,
     });
 
-    return result.toDataStreamResponse();
-
+// @ts-ignore
+    return result.toDataStreamResponse ? result.toDataStreamResponse() : result.toTextStreamResponse();
   } catch (error: any) {
     console.error("🔥 CHAT API ERROR:", error);
     return new Response(`Coach Titan lagi offline: ${error.message}`, { status: 500 });
