@@ -15,9 +15,7 @@ export async function POST(req: Request) {
     }
 
     const result = await generateObject({
-      // 🟢 MENGGUNAKAN MODEL TERBARU SESUAI SCREENSHOT
-      model: google('gemini-flash-latest'), 
-      
+      model: google('gemini-1.5-flash'), 
       schema: z.object({
         score: z.number(),
         recoveryHours: z.number(),
@@ -39,7 +37,7 @@ export async function POST(req: Request) {
 
     return Response.json(result.object);
 
-} catch (error: any) {
+  } catch (error: any) {
     console.error("🔥 AI Report Error Catch:", error.message || error);
     
     // 🟢 DATA FIX: Jangan palsukan skor. Berikan error 500.
@@ -50,3 +48,4 @@ export async function POST(req: Request) {
       headers: { 'Content-Type': 'application/json' }
     });
   }
+} // <-- Kurung kurawal penutup inilah yang tadinya hilang/terhapus!
