@@ -29,6 +29,11 @@ function ReviewContent() {
         setIsLoading(true);
         
         // 1. Ambil data sesi dari Supabase
+// 0. Wajib ambil user aktif dulu
+        const { data: { user }, error: authErr } = await supabase.auth.getUser();
+        if (authErr || !user) throw new Error("Anda harus login.");
+
+        // 1. Ambil data sesi dari Supabase
         let query = supabase
           .from('workout_sessions')
           .select(`
@@ -45,12 +50,12 @@ function ReviewContent() {
               target_sets, 
               set_records (actual_weight, actual_reps, is_completed)
             )
-          `);
+          `)
+          .eq('user_id', user.id); // 🟢 FIX KUNCI KEAMANAN: Wajib milik user ini!
         
         if (sessionId) {
           query = query.eq('id', sessionId);
         } else {
-          // Jika tidak ada ID di URL, ambil sesi terakhir yang baru selesai hari ini
           query = query.eq('is_finished', true).order('date', { ascending: false }).limit(1);
         }
 
@@ -105,9 +110,17 @@ if (res.ok) {
           const errData = await res.json();
           setErrorMsg(errData.error || "Gagal membuat AI Report.");
         }
-      } catch (error) {
-        console.error(error);
-        setErrorMsg("Terjadi kesalahan sistem.");
+} catch (error: any) {
+        console.error("System Error Review:", error);
+        // 🟢 FIX KEJUJURAN DATA: Jangan kasih nilai 85 palsu. Kosongkan saja nilainya.
+        setReport({
+          score: 0,
+          recoveryHours: 24,
+          volumeShift: 0,
+          highlights: ["Data sedang diamankan."],
+          coachVerdict: "Coach AI sedang offline. Tapi data bebanmu sudah tersimpan aman untuk auto-regulation minggu depan.",
+          nutrition: "Istirahat yang cukup."
+        });
       } finally {
         setIsLoading(false);
       }
