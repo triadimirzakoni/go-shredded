@@ -10,12 +10,13 @@ export async function POST(req: Request) {
     const workoutData = body.workoutData;
 
     if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-      console.error("API KEY HILANG DI VERCEL!");
-      throw new Error("Missing API Key");
+      throw new Error("Missing API Key. Cek Env Variables.");
     }
 
     const result = await generateObject({
-      model: google('gemini-1.5-flash'), 
+      // 🟢 FIX: Pakai gemini-flash-latest sesuai instruksi!
+      model: google('gemini-flash-latest'), 
+      
       schema: z.object({
         score: z.number(),
         recoveryHours: z.number(),
@@ -38,14 +39,11 @@ export async function POST(req: Request) {
     return Response.json(result.object);
 
   } catch (error: any) {
-    console.error("🔥 AI Report Error Catch:", error.message || error);
+    console.error("🔥 AI Report Error:", error.message || error);
     
-    // 🟢 DATA FIX: Jangan palsukan skor. Berikan error 500.
-    return new Response(JSON.stringify({ 
-      error: "Sistem Coach AI sedang sibuk atau API Key bermasalah. Data latihanmu aman, lanjutkan besok!" 
-    }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return Response.json({
+      error: "Sistem Coach AI sedang sibuk atau API Key bermasalah.",
+      detail: error.message
+    }, { status: 500 });
   }
-} // <-- Kurung kurawal penutup inilah yang tadinya hilang/terhapus!
+}

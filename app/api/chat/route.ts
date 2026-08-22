@@ -1,6 +1,3 @@
-// ==========================================
-// src/app/api/chat/route.ts
-// ==========================================
 import { google } from '@ai-sdk/google';
 import { streamText } from 'ai';
 
@@ -10,9 +7,8 @@ export async function POST(req: Request) {
   try {
     const { messages, workoutData } = await req.json();
 
-    // Jika API Key tidak ada, berikan peringatan langsung
     if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-      return new Response("Bro, API Key Gemini lu belum di-set di Vercel!", { status: 500 });
+      return new Response("Bro, API Key Gemini lu belum di-set di environment variables!", { status: 500 });
     }
 
     const systemPrompt = `
@@ -26,17 +22,17 @@ export async function POST(req: Request) {
       
       Aturan:
       - Jangan panjang lebar (Maksimal 3-4 kalimat per balasan).
-      - Jika ada angka target vs actual, analisis itu. (Misal: "Lu gagal di Bench Press, tahan beban minggu depan").
+      - Jika ada angka target vs actual, analisis itu.
     `;
 
-    // Kita gunakan model flash-latest yang paling cepat
     const result = await streamText({
+      // 🟢 FIX: Pakai gemini-flash-latest sesuai instruksi!
       model: google('gemini-flash-latest'),
       system: systemPrompt,
       messages,
     });
 
-// @ts-ignore
+    // @ts-ignore
     return result.toDataStreamResponse ? result.toDataStreamResponse() : result.toTextStreamResponse();
   } catch (error: any) {
     console.error("🔥 CHAT API ERROR:", error);
