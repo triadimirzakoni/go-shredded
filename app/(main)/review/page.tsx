@@ -89,11 +89,10 @@ function ReviewContent() {
           body: JSON.stringify(payload) 
         });
 
-        if (res.ok) {
+if (res.ok) {
           const aiData = await res.json();
           setReport(aiData);
 
-          // SIMPAN HASIL AI KE DATABASE AGAR PERMANEN
           await supabase.from('workout_sessions').update({
             ai_score: aiData.score,
             recovery_hours_needed: aiData.recoveryHours,
@@ -102,7 +101,9 @@ function ReviewContent() {
           }).eq('id', sessionData.id);
           
         } else {
-          setErrorMsg("Gagal membuat AI Report.");
+          // Tangkap error dari backend
+          const errData = await res.json();
+          setErrorMsg(errData.error || "Gagal membuat AI Report.");
         }
       } catch (error) {
         console.error(error);

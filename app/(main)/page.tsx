@@ -7,7 +7,7 @@ import { useFetchTodayWorkout } from '@/hooks/useFetchTodayWorkout';
 import { useSyncRealization } from '@/hooks/useSyncRealization';
 import SetRowInput from '@/components/workout/SetRowInput';
 import RestTimer from '@/components/workout/RestTimer';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Zap, Moon, Activity, Flame, ArrowRight, Shield } from 'lucide-react';
 
 export default function Home() {
   const { currentSession, startSession, finishWorkout } = useWorkoutStore();
@@ -15,9 +15,13 @@ export default function Home() {
   const { syncAndGenerateNext } = useSyncRealization();
   
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isStarted, setIsStarted] = useState(false); // State untuk memisahkan "Lobby" dan "Arena"
   const router = useRouter();
 
-  // Load data dari Supabase saat aplikasi dibuka
+  // Greeting berdasarkan waktu (Pagi/Siang/Malam)
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+
   useEffect(() => {
     async function loadData() {
       if (!currentSession) {
@@ -32,11 +36,8 @@ export default function Home() {
     if (!currentSession) return;
     setIsSyncing(true);
     try {
-      // Sinkronisasi data aktual ke database
       await syncAndGenerateNext(currentSession);
-      // Ubah status di state lokal menjadi selesai
       finishWorkout();
-      // Pindah ke halaman Report
       router.push('/review');
     } catch (error) {
       console.error("Gagal menyelesaikan workout:", error);
@@ -52,7 +53,7 @@ export default function Home() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-black text-white">
         <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-zinc-800 border-t-emerald-500"></div>
-        <p className="animate-pulse text-xs font-bold uppercase tracking-widest text-zinc-500">Building Session...</p>
+        <p className="animate-pulse text-[10px] font-black uppercase tracking-widest text-zinc-500">Coach Titan is preparing your plan...</p>
       </div>
     );
   }
@@ -72,40 +73,113 @@ export default function Home() {
         </div>
         <h1 className="mt-8 text-3xl font-black tracking-tight sm:text-4xl">Session Complete!</h1>
         <p className="mt-4 max-w-sm text-sm font-medium leading-relaxed text-zinc-400">
-          Great job today! Ototmu butuh waktu untuk recovery. Istirahatlah, makan protein yang cukup, dan sampai jumpa besok.
+          Coach Titan bangga padamu. Ototmu butuh waktu untuk recovery. Istirahatlah, makan protein yang cukup, dan sampai jumpa besok.
         </p>
         
         <div className="mt-12 flex w-full max-w-xs flex-col gap-3">
-          <button 
-            onClick={() => router.push('/review')} 
-            className="rounded-2xl bg-white py-4 font-black uppercase tracking-widest text-black shadow-lg transition-all active:scale-95"
-          >
+          <button onClick={() => router.push('/review')} className="rounded-2xl bg-white py-4 font-black uppercase tracking-widest text-black shadow-lg transition-all active:scale-95">
             See Coach Report
           </button>
-          <button 
-            onClick={() => router.push('/progress')} 
-            className="rounded-2xl border border-zinc-800 bg-zinc-900/50 py-4 font-black uppercase tracking-widest text-white transition-all active:scale-95 hover:bg-zinc-800"
-          >
-            View Dashboard
+          <button onClick={() => router.push('/history')} className="rounded-2xl border border-zinc-800 bg-zinc-900/50 py-4 font-black uppercase tracking-widest text-white transition-all active:scale-95 hover:bg-zinc-800">
+            View History
           </button>
         </div>
       </main>
     );
   }
 
-  // ------------------------------------------------------------------
-  // UI: STATE WORKOUT (Belum Selesai)
-  // ------------------------------------------------------------------
+  // Kalkulasi Progress
   const totalSets = currentSession.exercises.reduce((sum, ex) => sum + ex.targetSets, 0);
   const completedSets = currentSession.exercises.reduce((sum, ex) => sum + ex.realizedSets.filter(s => s.isCompleted).length, 0);
   const progressPercent = Math.round((completedSets / Math.max(1, totalSets)) * 100);
+  
+  // Jika user sudah mencentang minimal 1 set, otomatis anggap sudah "Started" (berguna kalau user ter-refresh)
+  const hasStartedAnySet = completedSets > 0;
 
+  // ------------------------------------------------------------------
+  // UI: THE LOBBY (PRE-WORKOUT SUMMARY)
+  // ------------------------------------------------------------------
+  if (!isStarted && !hasStartedAnySet) {
+    // Dynamic Coach Quote
+    const coachQuote = currentSession.sessionType === 'Legs' 
+      ? "Mental adalah kunci hari ini. Never skip leg day!"
+      : currentSession.sessionType === 'Pull' 
+      ? "Fokus pada kontraksi punggungmu. Tarik dengan siku, bukan telapak tangan."
+      : "Target beban hari ini menantang. Jaga form press-mu tetap solid.";
+
+    return (
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_60%),_#020617] p-5 text-white pb-32">
+        <div className="mx-auto max-w-2xl pt-8">
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-500">{greeting}, Athlete</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Ready to crush it?</h1>
+
+          {/* Biometrics Dashboard */}
+          <div className="mt-8 grid grid-cols-2 gap-4">
+            <div className="rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5">
+              <Activity className="mb-2 text-emerald-500" size={20} />
+              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Readiness</p>
+              <p className="mt-1 text-2xl font-black text-emerald-400">88<span className="text-sm">%</span></p>
+            </div>
+            <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-900/50 p-5">
+              <Moon className="mb-2 text-blue-400" size={20} />
+              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Sleep</p>
+              <p className="mt-1 text-2xl font-black text-white">7<span className="text-sm font-medium text-zinc-500">h</span> 42<span className="text-sm font-medium text-zinc-500">m</span></p>
+            </div>
+          </div>
+
+          {/* Coach Titan Message */}
+          <div className="mt-6 overflow-hidden rounded-[2rem] border border-zinc-800 bg-zinc-900/80 p-6 relative">
+            <div className="absolute -right-4 -top-4 opacity-5"><Shield size={120} /></div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-black">
+                <Shield size={20} className="fill-current" />
+              </div>
+              <div>
+                <p className="text-sm font-black uppercase tracking-widest text-white">Coach Titan</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500">AI Head Coach</p>
+              </div>
+            </div>
+            <p className="mt-5 text-sm font-medium leading-relaxed text-zinc-300 relative z-10 italic">
+              "{coachQuote}"
+            </p>
+          </div>
+
+          {/* Routine Summary */}
+          <div className="mt-6 rounded-[1.5rem] border border-zinc-800 bg-black p-5 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Today's Focus</p>
+              <p className="mt-1 flex items-center gap-2 text-lg font-black text-white">
+                <Flame size={18} className="text-orange-500" /> {currentSession.routineName}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-2xl font-black text-white">{currentSession.exercises.length}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Exercises</p>
+            </div>
+          </div>
+
+          {/* Action Button */}
+          <div className="fixed bottom-0 left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl z-50">
+            <button 
+              onClick={() => setIsStarted(true)}
+              className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black shadow-[0_0_40px_rgba(255,255,255,0.15)] transition-all active:scale-[0.98]"
+            >
+              Start Workout <ArrowRight size={18} />
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // UI: THE ARENA (ACTIVE WORKOUT STATE)
+  // ------------------------------------------------------------------
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_40%),_#020617] pb-32 text-white">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.05),_transparent_40%),_#020617] pb-32 text-white animate-in fade-in duration-500">
       
       {/* HEADER: Progress Bar & Title */}
       <div className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-xl">
-        {/* Progress Bar Line */}
         <div className="h-1.5 w-full bg-zinc-900">
           <div className="h-full bg-emerald-500 transition-all duration-500 ease-out" style={{ width: `${progressPercent}%` }}></div>
         </div>
@@ -130,9 +204,15 @@ export default function Home() {
             <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <h2 className="text-lg font-black leading-tight text-white">{ex.exerciseName}</h2>
-                <p className="mt-1 flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                  Target: <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-300">{ex.targetWeight}kg × {ex.targetReps}</span>
-                </p>
+                <div className="mt-2 flex items-center gap-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
+                    Target: <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-300">{ex.targetWeight}kg × {ex.targetReps}</span>
+                  </p>
+                  {/* Alive Context (Sprint 1) */}
+                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-emerald-500/70 border-l border-zinc-800 pl-3">
+                    Beat your PR!
+                  </p>
+                </div>
               </div>
               {ex.intensityTag && (
                 <span className="inline-flex w-max items-center rounded-lg border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-red-400">

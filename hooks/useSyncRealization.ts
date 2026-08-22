@@ -1,35 +1,18 @@
-// ==========================================
 // src/hooks/useSyncRealization.ts
-// ==========================================
 import { supabase } from '@/lib/supabase';
 import { WorkoutSession } from '@/types';
 import { calculateNextSessionTarget } from '@/lib/progression';
 import { buildWorkoutSession, formatSupabaseSession, getNextSessionType, getSessionTypeFromRoutineName } from '@/lib/session';
 import { generateId } from '@/lib/id';
 
-const DUMMY_USER_ID = '11111111-1111-1111-1111-111111111111';
-
 export function useSyncRealization() {
-  
   const syncAndGenerateNext = async (session: WorkoutSession) => {
     try {
-      // 1. SIMPAN REALISASI SET AKTUAL KE DATABASE
-      for (const exercise of session.exercises) {
-        for (const set of exercise.realizedSets) {
-          const { error } = await supabase
-            .from('set_records')
-            .update({
-              actual_weight: set.actualWeight,
-              actual_reps: set.actualReps,
-              is_completed: set.isCompleted
-            })
-            .eq('id', set.id);
-
-          if (error) {
-            throw error;
-          }
-        }
-      }
+      // 🟢 AMBIL USER LOGIN
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Session expired, please login again.");
+      
+      const REAL_USER_ID = user.id;
 
       // 2. 🧠 AUTO-REGULATION: BUAT JADWAL SESI BERIKUTNYA
       const USER_MAX_DUMBBELL_WEIGHT = 20;
@@ -47,7 +30,7 @@ export function useSyncRealization() {
             set_records (id, set_number, actual_weight, actual_reps, is_completed)
           )
         `)
-        .eq('user_id', DUMMY_USER_ID)
+        .eq('user_id', REAL_USER_ID)
         .eq('is_finished', true)
         .ilike('routine_name', `%${nextSessionType}%`)
         .order('date', { ascending: false })
@@ -63,7 +46,7 @@ export function useSyncRealization() {
 
       const { error: nextSessionError } = await supabase.from('workout_sessions').insert({
         id: nextSession.id,
-        user_id: DUMMY_USER_ID,
+        user_id: REAL_USER_ID,
         date: nextSession.date,
         routine_name: nextSession.routineName,
         is_finished: false,

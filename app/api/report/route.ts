@@ -39,17 +39,14 @@ export async function POST(req: Request) {
 
     return Response.json(result.object);
 
-  } catch (error: any) {
+} catch (error: any) {
     console.error("🔥 AI Report Error Catch:", error.message || error);
     
-    // Teks Fallback
-    return Response.json({
-      score: 85,
-      recoveryHours: 48,
-      volumeShift: 0,
-      highlights: ["Latihan diselesaikan", "Cek koneksi model AI"],
-      coachVerdict: "Sistem AI sedang sibuk. Tapi datamu aman. Lanjutkan latihanmu besok!",
-      nutrition: "Tetap konsisten."
+    // 🟢 DATA FIX: Jangan palsukan skor. Berikan error 500.
+    return new Response(JSON.stringify({ 
+      error: "Sistem Coach AI sedang sibuk atau API Key bermasalah. Data latihanmu aman, lanjutkan besok!" 
+    }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' }
     });
   }
-}

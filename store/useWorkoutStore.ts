@@ -26,7 +26,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 
   startSession: (session) => set({ currentSession: session, restTimer: 0, isResting: false }),
 
-  toggleSetComplete: (exerciseId, setId) => {
+toggleSetComplete: (exerciseId, setId) => {
     set((state) => {
       if (!state.currentSession) return state;
 
@@ -34,16 +34,18 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 
       const newExercises = state.currentSession.exercises.map(ex => {
         if (ex.exerciseId !== exerciseId) return ex;
+        
         const newSets = ex.realizedSets.map(s => {
           if (s.id !== setId) return s;
           const willComplete = !s.isCompleted;
-          if (willComplete) justCompleted = true; // Flag untuk trigger timer
+          if (willComplete) justCompleted = true; 
           
+          // 🟢 UX FIX: JIKA DICENTANG & ANGKA MASIH 0, OTOMATIS ISI DENGAN TARGET
           return {
             ...s,
             isCompleted: willComplete,
-            actualWeight: willComplete && s.actualWeight === 0 ? ex.targetWeight : s.actualWeight,
-            actualReps: willComplete && s.actualReps === 0 ? ex.targetReps : s.actualReps,
+            actualWeight: willComplete && (!s.actualWeight || s.actualWeight === 0) ? ex.targetWeight : s.actualWeight,
+            actualReps: willComplete && (!s.actualReps || s.actualReps === 0) ? ex.targetReps : s.actualReps,
           };
         });
         return { ...ex, realizedSets: newSets };
@@ -52,12 +54,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       return { currentSession: { ...state.currentSession, exercises: newExercises } };
     });
 
-    // Jalankan timer otomatis 90 detik jika set baru saja dicentang
     if (get().currentSession) {
       get().startRestTimer(90);
     }
   },
-
+  
   updateSetRealization: (exerciseId, setId, field, value) => set((state) => {
     if (!state.currentSession) return state;
     const newExercises = state.currentSession.exercises.map(ex => {
