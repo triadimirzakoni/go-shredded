@@ -14,7 +14,7 @@ export interface SetRecord {
   setNumber: number;
   actualWeight: number;
   actualReps: number;
-  rir: number; // 🟢 TAMBAHAN BARU: Reps in Reserve
+  rir?: number; // 🟢 FIX: Tambahkan tanda '?' agar opsional saat sesi baru dibuat
   isCompleted: boolean;
   isPR?: boolean; 
 }
@@ -24,8 +24,8 @@ export interface ExerciseTarget {
   exerciseName: string;
   equipmentType: EquipmentType;
   targetWeight: number;
-  targetReps: number; // 🟢 Sekarang ini jadi Batas Atas (Ceiling)
-  targetRepsMin?: number; // 🟢 TAMBAHAN BARU: Batas Bawah (Floor)
+  targetReps: number;
+  targetRepsMin?: number;
   targetSets: number;
   intensityTag: string | null;
   realizedSets: SetRecord[];
@@ -39,7 +39,6 @@ export interface WorkoutSession {
   exercises: ExerciseTarget[];
   isFinished: boolean;
   
-  // V2.0 AI Analytics
   aiScore?: number;
   recoveryHoursNeeded?: number;
   aiHighlights?: string[];

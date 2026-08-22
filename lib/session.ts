@@ -1,7 +1,3 @@
-// ==========================================
-// src/lib/session.ts
-// ==========================================
-
 import { calculateNextSessionTarget } from '@/lib/progression';
 import { EquipmentType, ExerciseTarget, SessionType, WorkoutSession } from '@/types';
 import { generateId } from '@/lib/id';
@@ -16,9 +12,6 @@ interface SessionTemplateExercise {
   intensityTag: string | null;
 }
 
-// -----------------------------------------------------
-// BEBAN AWAL V2.0 (Telah disesuaikan agar realistis untuk Intermediate)
-// -----------------------------------------------------
 const SESSION_TEMPLATES: Record<Exclude<SessionType, 'FullBody'>, SessionTemplateExercise[]> = {
   Push: [
     { exerciseId: 'a1111111-1111-1111-1111-111111111111', exerciseName: 'Dumbbell Floor Press', equipmentType: 'Dumbbell', targetWeight: 14, targetReps: 8, targetSets: 4, intensityTag: null },
@@ -80,6 +73,7 @@ export function formatSupabaseSession(sessionData: any): WorkoutSession {
           setNumber: sr.set_number,
           actualWeight: sr.actual_weight,
           actualReps: sr.actual_reps,
+          rir: sr.rir ?? 2, // 🟢 FIX: Tarik RIR dari database jika ada
           isCompleted: Boolean(sr.is_completed),
         })),
     })),
@@ -100,24 +94,20 @@ export function buildWorkoutSession(
   const exercises: ExerciseTarget[] = SESSION_TEMPLATES[sessionType].map((source) => {
     const previousExercise = previousExercisesById[source.exerciseId];
     
-    // --- SMART INITIAL WEIGHT LOGIC ---
     let startingWeight = source.targetWeight;
     
-    // Jika tidak ada sesi sebelumnya (baru pertama kali main) DAN ada data profil dari DB
     if (!previousExercise && userProfile) {
       if (userProfile.experience_level === 'Beginner') {
-        startingWeight = Math.floor(source.targetWeight * 0.6); // Beginner: Beban dipotong 40%
+        startingWeight = Math.floor(source.targetWeight * 0.6); 
       } else if (userProfile.experience_level === 'Advanced') {
-        startingWeight = Math.floor(source.targetWeight * 1.3); // Advanced: Beban ditambah 30%
+        startingWeight = Math.floor(source.targetWeight * 1.3); 
       }
       
-      // Jika alat yang digunakan adalah Dumbbell, pastikan tidak menyuruh lebih dari batas kosan
       if (source.equipmentType === 'Dumbbell') {
         startingWeight = Math.min(startingWeight, userProfile.max_dumbbell_weight);
       }
     }
 
-    // Auto-Regulation: Hitung target berikutnya berdasarkan sesi lalu (jika ada)
     const nextTargets = previousExercise
       ? calculateNextSessionTarget(previousExercise, userProfile?.max_dumbbell_weight || 20)
       : { 
@@ -143,8 +133,9 @@ export function buildWorkoutSession(
       realizedSets: Array.from({ length: targetSets }, (_, index) => ({
         id: generateId(),
         setNumber: index + 1,
-        actualWeight: 0, // Dikosongkan agar UI bersih, nanti otomatis terisi saat dicentang
+        actualWeight: 0, 
         actualReps: 0,
+        rir: 2, // 🟢 FIX: Beri nilai RIR default saat sesi dibuat
         isCompleted: false,
       })),
     };
