@@ -23,79 +23,62 @@ export function calculateNextSessionTarget(
   userMaxWeightLimit: number
 ): Partial<ExerciseTarget> {
   
+  // Ambil data sesi saat ini. Jika tidak ada targetRepsMin, asumsikan jaraknya 2 reps (misal 10-12)
   const { targetWeight, targetReps, targetSets, intensityTag, realizedSets } = currentData;
+  const targetRepsMin = currentData.targetRepsMin || targetReps - 2; 
 
-  // 1. Hitung performa aktual (ambil rata-rata reps yang berhasil diselesaikan)
   const completedSets = realizedSets.filter(s => s.isCompleted);
-  
-  // Jika user bolong/skip latihan ini
-  if (completedSets.length === 0) {
-    return { targetWeight, targetReps, targetSets, intensityTag }; // Maintain
-  }
+  if (completedSets.length === 0) return { targetWeight, targetReps, targetSets }; 
 
+  // 1. Analisis Performa & Kelelahan
   const avgReps = completedSets.reduce((sum, set) => sum + set.actualReps, 0) / completedSets.length;
-  const isTargetAchieved = avgReps >= targetReps && completedSets.length >= targetSets;
+  const avgRir = completedSets.reduce((sum, set) => sum + (set.rir || 0), 0) / completedSets.length;
 
-  // 2. SKENARIO GAGAL SIGNIFIKAN (Deload)
-  // Jika rata-rata reps kurang dari target dikurangi 2 (misal target 12, tapi rata2 cuma dapet 9)
-  if (avgReps <= targetReps - 2) {
+  // Syarat Overload: Apakah user berhasil menyentuh batas ATAS reps di SEMUA set, dengan sisa tenaga aman?
+  const hitCeiling = completedSets.every(set => set.actualReps >= targetReps && (set.rir === undefined || set.rir >= 1));
+  
+  // Syarat Deload: Apakah rata-rata reps jatuh di bawah batas BAWAH?
+  const failedFloor = avgReps < targetRepsMin;
+
+  // ============================================
+  // SKENARIO 1: GAGAL / DELOAD (Terlalu Berat)
+  // ============================================
+  if (failedFloor || (avgRir === 0 && avgReps <= targetRepsMin)) {
     return {
-      targetWeight: Math.max(0, targetWeight - (targetWeight * 0.1)), // Turunkan beban 10%
-      targetReps: targetReps,
+      targetWeight: Math.max(0, targetWeight - Math.ceil(targetWeight * 0.1)), // Turun beban 10%
+      targetReps: targetReps, // Reps dikembalikan ke batas atas untuk recovery
       targetSets: targetSets,
-      intensityTag: null // Reset intensitas jika kewalahan
+      intensityTag: null // Buang intensity technique agar otot istirahat
     };
   }
 
-  // 3. SKENARIO BERHASIL MENCAPAI TARGET (Progressive Overload)
-  if (isTargetAchieved) {
-    
-    // A. Coba naikkan beban (Jika belum mentok alat kosan)
+  // ============================================
+  // SKENARIO 2: SUCCESS / PROGRESSIVE OVERLOAD
+  // ============================================
+  if (hitCeiling) {
+    // A. Jika beban DUMBBELL belum mentok kosan -> NAIK BEBAN
     if (targetWeight < userMaxWeightLimit && currentData.equipmentType === 'Dumbbell') {
       return {
-        targetWeight: targetWeight + 1, // Naik 1kg (Sesuaikan increment alat)
-        targetReps: Math.max(8, targetReps - 2), // Kembalikan reps ke rentang bawah (8 reps)
-        targetSets: targetSets,
-        intensityTag: intensityTag
+        targetWeight: targetWeight + 2, // Naik 2kg (sesuaikan lompatan dumbbell)
+        targetReps: targetReps, // Tetap gunakan rentang yang sama
       };
     }
-
-    // B. Beban Mentok -> Naikkan Reps (Sampai 20 Reps)
-    if (targetReps < REP_CEILING) {
-      return {
-        targetWeight: targetWeight, // Beban tetap
-        targetReps: targetReps + 1, // Tambah 1 rep per set
-        targetSets: targetSets,
-        intensityTag: intensityTag
-      };
+    
+    // B. Beban Mentok -> NAIK REPS (Mentok 20)
+    if (targetReps < 20) {
+      return { targetReps: targetReps + 2 };
     }
-
-    // C. Reps Mentok -> Naikkan Sets (Sampai 5 Sets)
-    if (targetSets < SET_CEILING) {
-      return {
-        targetWeight: targetWeight,
-        targetReps: targetReps,
-        targetSets: targetSets + 1, // Tambah 1 set
-        intensityTag: intensityTag
-      };
+    
+    // C. Beban Mentok & Reps Mentok -> NAIK SETS (Mentok 5)
+    if (targetSets < 5) {
+      return { targetSets: targetSets + 1 };
     }
-
-    // D. Sets Mentok -> Naikkan Intensity (Tempo, Pause, Drop-set)
-    const currentTagIndex = INTENSITY_TAGS_PROGRESSION.indexOf(intensityTag);
-    if (currentTagIndex < INTENSITY_TAGS_PROGRESSION.length - 1) {
-      return {
-        targetWeight: targetWeight,
-        targetReps: targetReps,
-        targetSets: targetSets,
-        intensityTag: INTENSITY_TAGS_PROGRESSION[currentTagIndex + 1]
-      };
-    }
-
-    // Jika SEMUA sudah mentok (Beast Mode / Perlu beli alat baru)
-    return { targetWeight, targetReps, targetSets, intensityTag };
   }
 
-  // 4. SKENARIO PAS-PASAN (Maintain)
-  // Berhasil, tapi tidak full, atau pas banget di angka target (Belum siap overload)
+  // ============================================
+  // SKENARIO 3: MAINTAIN (Double Progression)
+  // ============================================
+  // User berhasil mencapai batas bawah (misal target 8-10, dia dapet 9, 8, 8). 
+  // Biarkan dia tetap di beban yang sama minggu depan untuk mengejar angka 10, 10, 10.
   return { targetWeight, targetReps, targetSets, intensityTag };
 }

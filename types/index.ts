@@ -14,8 +14,9 @@ export interface SetRecord {
   setNumber: number;
   actualWeight: number;
   actualReps: number;
+  rir: number; // 🟢 TAMBAHAN BARU: Reps in Reserve
   isCompleted: boolean;
-  isPR?: boolean; // New PR Badge
+  isPR?: boolean; 
 }
 
 export interface ExerciseTarget {
@@ -23,7 +24,8 @@ export interface ExerciseTarget {
   exerciseName: string;
   equipmentType: EquipmentType;
   targetWeight: number;
-  targetReps: number;
+  targetReps: number; // 🟢 Sekarang ini jadi Batas Atas (Ceiling)
+  targetRepsMin?: number; // 🟢 TAMBAHAN BARU: Batas Bawah (Floor)
   targetSets: number;
   intensityTag: string | null;
   realizedSets: SetRecord[];

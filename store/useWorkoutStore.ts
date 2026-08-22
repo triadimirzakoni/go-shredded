@@ -41,13 +41,14 @@ toggleSetComplete: (exerciseId, setId) => {
           if (willComplete) justCompleted = true; 
           
           // 🟢 UX FIX: JIKA DICENTANG & ANGKA MASIH 0, OTOMATIS ISI DENGAN TARGET
-          return {
-            ...s,
-            isCompleted: willComplete,
-            actualWeight: willComplete && (!s.actualWeight || s.actualWeight === 0) ? ex.targetWeight : s.actualWeight,
-            actualReps: willComplete && (!s.actualReps || s.actualReps === 0) ? ex.targetReps : s.actualReps,
-          };
-        });
+// Cari bagian ini di dalam toggleSetComplete:
+return {
+  ...s,
+  isCompleted: willComplete,
+  actualWeight: willComplete && (!s.actualWeight || s.actualWeight === 0) ? ex.targetWeight : s.actualWeight,
+  actualReps: willComplete && (!s.actualReps || s.actualReps === 0) ? ex.targetReps : s.actualReps,
+  rir: willComplete && (s.rir === undefined) ? 2 : s.rir, // 🟢 TAMBAHAN BARU
+};        });
         return { ...ex, realizedSets: newSets };
       });
 
@@ -59,8 +60,7 @@ toggleSetComplete: (exerciseId, setId) => {
     }
   },
   
-  updateSetRealization: (exerciseId, setId, field, value) => set((state) => {
-    if (!state.currentSession) return state;
+updateSetRealization: (exerciseId: string, setId: string, field: 'actualWeight' | 'actualReps' | 'rir', value: number) => void;    if (!state.currentSession) return state;
     const newExercises = state.currentSession.exercises.map(ex => {
       if (ex.exerciseId !== exerciseId) return ex;
       const newSets = ex.realizedSets.map(s => {
