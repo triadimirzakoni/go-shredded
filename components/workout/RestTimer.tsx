@@ -22,7 +22,8 @@ export default function RestTimer() {
   const secs = (restTimer % 60).toString().padStart(2, '0');
 
   return (
-    <div className="fixed bottom-24 left-1/2 z-50 flex w-[90%] max-w-sm -translate-x-1/2 items-center justify-between rounded-[2rem] bg-emerald-500 px-5 py-3 text-black shadow-[0_10px_40px_rgba(16,185,129,0.3)] transition-all animate-in slide-in-from-bottom-10">
+    // 🟢 FIX: Naikkan bottom dari 24 ke 36
+    <div className="fixed bottom-36 left-1/2 z-50 flex w-[90%] max-w-sm -translate-x-1/2 items-center justify-between rounded-[2rem] bg-emerald-500 px-5 py-3 text-black shadow-[0_10px_40px_rgba(16,185,129,0.3)] transition-all animate-in slide-in-from-bottom-10">
       <div className="flex items-center gap-3 text-2xl font-black tabular-nums tracking-tight">
         ⏱ {mins}:{secs}
       </div>

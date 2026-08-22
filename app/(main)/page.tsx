@@ -158,8 +158,8 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Action Button */}
-          <div className="fixed bottom-0 left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl z-50">
+          {/* Action Button: 🟢 FIX bottom-[65px] */}
+          <div className="fixed bottom-[65px] left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl z-40">
             <button 
               onClick={() => setIsStarted(true)}
               className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black shadow-[0_0_40px_rgba(255,255,255,0.15)] transition-all active:scale-[0.98]"
@@ -176,7 +176,7 @@ export default function Home() {
   // UI: THE ARENA (ACTIVE WORKOUT STATE)
   // ------------------------------------------------------------------
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.05),_transparent_40%),_#020617] pb-32 text-white animate-in fade-in duration-500">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.05),_transparent_40%),_#020617] pb-40 text-white animate-in fade-in duration-500">
       
       {/* HEADER: Progress Bar & Title */}
       <div className="sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-xl">
@@ -208,7 +208,6 @@ export default function Home() {
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
                     Target: <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-300">{ex.targetWeight}kg × {ex.targetReps}</span>
                   </p>
-                  {/* Alive Context (Sprint 1) */}
                   <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-emerald-500/70 border-l border-zinc-800 pl-3">
                     Beat your PR!
                   </p>
@@ -230,10 +229,11 @@ export default function Home() {
         ))}
       </div>
 
-      {/* FLOATING TIMER & STICKY FINISH BAR */}
+      {/* FLOATING TIMER */}
       <RestTimer />
 
-      <div className="fixed bottom-0 z-40 w-full border-t border-zinc-800 bg-zinc-950/95 p-4 pb-safe backdrop-blur-xl">
+      {/* STICKY FINISH BAR: 🟢 FIX bottom-[65px] */}
+      <div className="fixed bottom-[65px] z-40 w-full border-t border-zinc-800 bg-zinc-950/95 p-4 pb-safe backdrop-blur-xl">
         <div className="mx-auto max-w-5xl">
           <button 
             onClick={handleFinish}
