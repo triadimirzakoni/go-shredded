@@ -8,7 +8,9 @@ interface WorkoutStore {
   
   startSession: (session: WorkoutSession) => void;
   toggleSetComplete: (exerciseId: string, setId: string) => void;
-  updateSetRealization: (exerciseId: string, setId: string, field: 'actualWeight' | 'actualReps', value: number) => void;
+  
+  // 🟢 Di sini kita pastikan 'rir' masuk ke tipe datanya
+  updateSetRealization: (exerciseId: string, setId: string, field: 'actualWeight' | 'actualReps' | 'rir', value: number) => void;
   
   // Timer Actions
   startRestTimer: (seconds: number) => void;
@@ -26,7 +28,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 
   startSession: (session) => set({ currentSession: session, restTimer: 0, isResting: false }),
 
-toggleSetComplete: (exerciseId, setId) => {
+  toggleSetComplete: (exerciseId, setId) => {
     set((state) => {
       if (!state.currentSession) return state;
 
@@ -34,33 +36,33 @@ toggleSetComplete: (exerciseId, setId) => {
 
       const newExercises = state.currentSession.exercises.map(ex => {
         if (ex.exerciseId !== exerciseId) return ex;
-        
         const newSets = ex.realizedSets.map(s => {
           if (s.id !== setId) return s;
           const willComplete = !s.isCompleted;
-          if (willComplete) justCompleted = true; 
+          if (willComplete) justCompleted = true; // Flag untuk trigger timer
           
-          // 🟢 UX FIX: JIKA DICENTANG & ANGKA MASIH 0, OTOMATIS ISI DENGAN TARGET
-// Cari bagian ini di dalam toggleSetComplete:
-return {
-  ...s,
-  isCompleted: willComplete,
-  actualWeight: willComplete && (!s.actualWeight || s.actualWeight === 0) ? ex.targetWeight : s.actualWeight,
-  actualReps: willComplete && (!s.actualReps || s.actualReps === 0) ? ex.targetReps : s.actualReps,
-  rir: willComplete && (s.rir === undefined) ? 2 : s.rir, // 🟢 TAMBAHAN BARU
-};        });
+          return {
+            ...s,
+            isCompleted: willComplete,
+            actualWeight: willComplete && (!s.actualWeight || s.actualWeight === 0) ? ex.targetWeight : s.actualWeight,
+            actualReps: willComplete && (!s.actualReps || s.actualReps === 0) ? ex.targetReps : s.actualReps,
+            rir: willComplete && (s.rir === undefined) ? 2 : s.rir, // 🟢 Set Default RIR = 2 saat dicentang
+          };
+        });
         return { ...ex, realizedSets: newSets };
       });
 
       return { currentSession: { ...state.currentSession, exercises: newExercises } };
     });
 
+    // Jalankan timer otomatis 90 detik jika set baru saja dicentang
     if (get().currentSession) {
       get().startRestTimer(90);
     }
   },
-  
-updateSetRealization: (exerciseId: string, setId: string, field: 'actualWeight' | 'actualReps' | 'rir', value: number) => void;    if (!state.currentSession) return state;
+
+  updateSetRealization: (exerciseId, setId, field, value) => set((state) => {
+    if (!state.currentSession) return state;
     const newExercises = state.currentSession.exercises.map(ex => {
       if (ex.exerciseId !== exerciseId) return ex;
       const newSets = ex.realizedSets.map(s => {
