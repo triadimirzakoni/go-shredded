@@ -50,11 +50,12 @@ function ReviewContent() {
         const { data: { user }, error: authErr } = await supabase.auth.getUser();
         if (authErr || !user) throw new Error("Anda harus login.");
 
-        let query = supabase.from('workout_sessions').select(SESSION_SELECT).eq('user_id', user.id);
+        // Dipaksa 'any': tipe select bertingkat dari supabase-js tidak dapat diandalkan; data dipetakan oleh formatSupabaseSession.
+        let query: any = supabase.from('workout_sessions').select(SESSION_SELECT).eq('user_id', user.id);
         query = sessionId
           ? query.eq('id', sessionId)
           : query.eq('is_finished', true).order('date', { ascending: false }).limit(1);
-        const { data: row, error: dbError } = await query.maybeSingle();
+        const { data: row, error: dbError } = (await query.maybeSingle()) as { data: any | null; error: any };
         if (dbError || !row) { setErrorMsg("Data workout tidak ditemukan."); return; }
         const session = formatSupabaseSession(row);
 

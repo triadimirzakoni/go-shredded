@@ -9,7 +9,7 @@ export async function resolvePhotoUrls(values: (string | null)[]): Promise<(stri
   const signed: Record<string, string> = {};
   if (paths.length) {
     const { data } = await supabase.storage.from('progress_photos').createSignedUrls(paths, 3600);
-    data?.forEach((d: { path: string | null; signedUrl: string }) => { if (d.path && d.signedUrl) signed[d.path] = d.signedUrl; });
+    data?.forEach((d: { path: string | null; signedUrl: string | null }) => { if (d.path && d.signedUrl) signed[d.path] = d.signedUrl; });
   }
   return values.map((v) => (!v ? null : v.startsWith(PREFIX) ? signed[v.slice(PREFIX.length)] ?? null : v));
 }

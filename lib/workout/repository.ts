@@ -10,6 +10,11 @@ import { adjustForReadiness, attachContext, buildHistory, nextFullVariant, planS
 import { Choice, pickSessionType } from './rotation';
 import { PAIN_AREAS, PainArea, Severity } from './substitutions';
 
+// Hasil query bertingkat (SESSION_SELECT) dipaksa ke tipe eksplisit agar build tidak bergantung pada
+// parser tipe select milik supabase-js. Bentuk datanya divalidasi/dipetakan oleh formatSupabaseSession.
+type Rows = { data: any[] | null; error: any };
+type Row = { data: any | null; error: any };
+
 const must = <T extends { error: any }>(res: T, ctx: string): T => {
   if (res.error) throw new Error(`${ctx}: ${res.error.message ?? res.error}`);
   return res;
@@ -49,8 +54,8 @@ export async function loadLoads(sb: SupabaseClient, userId: string): Promise<Loa
 }
 
 export async function fetchFinished(sb: SupabaseClient, userId: string, limit = 120): Promise<WorkoutSession[]> {
-  const { data, error } = await sb.from('workout_sessions').select(SESSION_SELECT)
-    .eq('user_id', userId).eq('is_finished', true).order('date', { ascending: false }).limit(limit);
+  const { data, error } = (await sb.from('workout_sessions').select(SESSION_SELECT)
+    .eq('user_id', userId).eq('is_finished', true).order('date', { ascending: false }).limit(limit)) as unknown as Rows;
   if (error) throw error;
   return (data ?? []).map(formatSupabaseSession);
 }
@@ -85,8 +90,8 @@ export async function loadOrCreateToday(sb: SupabaseClient, userId: string, now 
   const localDate = localDateString(now);
 
   const existing = async () => {
-    const { data, error } = await sb.from('workout_sessions').select(SESSION_SELECT)
-      .eq('user_id', userId).eq('local_date', localDate).neq('status', 'skipped').maybeSingle();
+    const { data, error } = (await sb.from('workout_sessions').select(SESSION_SELECT)
+      .eq('user_id', userId).eq('local_date', localDate).neq('status', 'skipped').maybeSingle()) as unknown as Row;
     if (error) throw error;
     return data ? formatSupabaseSession(data) : null;
   };
@@ -143,7 +148,7 @@ export async function loadOrCreateToday(sb: SupabaseClient, userId: string, now 
 /** Buat ulang sesi hari ini (mis. setelah nyeri dilaporkan) selama belum ada set yang dikerjakan. */
 export async function rebuildTodayIfUntouched(sb: SupabaseClient, userId: string, now = new Date()): Promise<{ rebuilt: boolean; session: WorkoutSession }> {
   const localDate = localDateString(now);
-  const { data } = await sb.from('workout_sessions').select(SESSION_SELECT).eq('user_id', userId).eq('local_date', localDate).neq('status', 'skipped').maybeSingle();
+  const { data } = (await sb.from('workout_sessions').select(SESSION_SELECT).eq('user_id', userId).eq('local_date', localDate).neq('status', 'skipped').maybeSingle()) as unknown as Row;
   if (data) {
     const s = formatSupabaseSession(data);
     const touched = s.isFinished || s.exercises.some((e) => e.realizedSets.some((x) => x.isCompleted || x.actualReps > 0));
@@ -162,8 +167,8 @@ export async function fetchMesocycleReview(sb: SupabaseClient, userId: string) {
   const { data: meso } = await sb.from('mesocycles').select('id, start_date, length_weeks').eq('user_id', userId)
     .order('start_date', { ascending: false }).limit(1).maybeSingle();
   if (!meso) return null;
-  const { data, error } = await sb.from('workout_sessions').select(SESSION_SELECT)
-    .eq('user_id', userId).eq('mesocycle_id', meso.id).eq('is_finished', true).order('date', { ascending: true });
+  const { data, error } = (await sb.from('workout_sessions').select(SESSION_SELECT)
+    .eq('user_id', userId).eq('mesocycle_id', meso.id).eq('is_finished', true).order('date', { ascending: true })) as unknown as Rows;
   if (error) throw error;
   return { meso: meso as { id: string; start_date: string; length_weeks: number }, sessions: (data ?? []).map(formatSupabaseSession) };
 }

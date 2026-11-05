@@ -59,9 +59,14 @@ Masalah lain yang kutemukan lewat pemeriksaan ini, dan akan muncul sesudah error
 | `lib/supabase.ts` melempar error samar bila env kosong | Pesan jelas + petunjuk Vercel |
 | Panggilan AI tersebar di 3 route, `ai` kamu v7 (API tak bisa kuverifikasi) | Dipusatkan di `lib/server/ai.ts`; kode aslimu juga sudah memakai `generateObject`/`streamText` |
 | `z.enum(['none', ...PAIN_AREAS])` bergantung inferensi tuple | Tuple `as const` + cek sinkron ke `PainArea` saat kompilasi |
+| **Build #2 (log asli):** `lib/photos.ts` gagal type-check: di tipe Supabase asli `signedUrl` bisa `null`; anotasiku mengira `string` (dipasang untuk meredam stub, bukan dari tipe asli) | Anotasi diperbaiki (`string \| null`) |
+| Hasil query bertingkat (`SESSION_SELECT`) bergantung pada parser tipe `select` supabase-js yang tak bisa kuverifikasi | Hasil dipaksa ke tipe eksplisit di 5 titik (repository + review); data tetap dipetakan oleh `formatSupabaseSession` |
+| Adapter AI masih bergantung pada tipe SDK `ai` v7 | Pemanggilan SDK dibungkus kontrak sendiri di `lib/server/ai.ts` |
+| Folder `test/` dan `scripts/` ikut type-check build Vercel | Dikecualikan dari `tsconfig.json` (tes punya tsconfig sendiri, tetap dijalankan `npm test`) |
 
 ## Verifikasi (jujur soal batasnya)
 - `npm test`: 7 suite lolos (di sandbox memakai TS 6; opsi yang tidak kompatibel dengan TS 5.6 sudah dibuang).
+- **Pelajaran dari build #2:** stub-ku menyembunyikan ketidakcocokan dengan tipe pustaka asli. Build Vercel sudah lolos tahap kompilasi (`✓ Compiled successfully`), jadi sisa risiko hanya pada type-check dengan tipe pustaka asli; Next menampilkan satu error per putaran, jadi bila masih ada yang lain, kirim lognya.
 - **`next build` tetap belum pernah kujalankan** (sandbox tanpa `next`/jaringan). Pra-periksa yang menyerupainya: typecheck seluruh proyek dengan `target`/`isolatedModules` seperti tsconfig-mu, resolusi import case-sensitive + keterlacakan git. Tipe pustaka eksternal (recharts, AI SDK v7, Supabase) tetap hanya terverifikasi lewat stub, jadi build pertama masih bisa menemukan error lain; kirim lognya dan kubereskan.
 - **E2E belum pernah dijalankan** (tidak ada browser). Terverifikasi: Playwright memuat konfigurasi & menemukan 25 tes, tipe spesifikasi valid, 81 selector cocok dengan UI.
 
