@@ -1,6 +1,5 @@
-import { generateObject } from 'ai';
-import { google } from '@ai-sdk/google';
 import { z } from 'zod';
+import { generateStructured } from '@/lib/server/ai';
 import { allow, requireUser } from '@/lib/server/auth';
 
 export const runtime = 'edge';
@@ -30,8 +29,7 @@ export async function POST(req: Request) {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return Response.json({ error: 'AI belum dikonfigurasi.' }, { status: 503 });
 
   try {
-    const { object } = await generateObject({
-      model: google('gemini-flash-latest'),
+    const object = await generateStructured({
       schema: Output,
       system: `Kamu Coach Titan, pelatih hipertrofi. Gaya: singkat, tegas tapi suportif, bahasa Indonesia santai (lu/gw).
 ATURAN KERAS: skor dan keputusan beban sudah dihitung mesin. JANGAN mengubah, membuat angka baru, atau mengoreksi skor.

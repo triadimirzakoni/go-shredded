@@ -140,7 +140,7 @@ export default function Home() {
           {/* Readiness nyata (bukan angka dummy) */}
           {!readinessDone
             ? <ReadinessForm onSubmit={handleReadiness} />
-            : <p className="mt-6 rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-zinc-300">{readinessNote}</p>}
+            : <p data-testid="readiness-result" className="mt-6 rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-zinc-300">{readinessNote}</p>}
 
           {/* Coach Titan Message */}
           <div className="mt-6 overflow-hidden rounded-[2rem] border border-zinc-800 bg-zinc-900/80 p-6 relative">
@@ -176,6 +176,7 @@ export default function Home() {
           {/* Action Button: 🟢 FIX bottom-[65px] */}
           <div className="fixed bottom-[65px] left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl z-40">
             <button 
+              data-testid="start-workout"
               onClick={() => setIsStarted(true)}
               className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black shadow-[0_0_40px_rgba(255,255,255,0.15)] transition-all active:scale-[0.98]"
             >
@@ -252,6 +253,7 @@ export default function Home() {
       <div className="fixed bottom-[65px] z-40 w-full border-t border-zinc-800 bg-zinc-950/95 p-4 pb-safe backdrop-blur-xl">
         <div className="mx-auto max-w-5xl">
           <button 
+            data-testid="finish-workout"
             onClick={handleFinish}
             disabled={isSyncing || completedSets === 0}
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black shadow-[0_0_40px_rgba(255,255,255,0.15)] transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"

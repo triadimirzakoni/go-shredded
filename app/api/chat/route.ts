@@ -1,17 +1,21 @@
-import { google } from '@ai-sdk/google';
-import { generateObject } from 'ai';
 import { z } from 'zod';
+import { generateStructured } from '@/lib/server/ai';
 import { allow, requireUser } from '@/lib/server/auth';
-import { buildProposal, PAIN_AREAS } from '@/lib/workout/substitutions';
+import { buildProposal, type PainArea } from '@/lib/workout/substitutions';
 import { EXERCISE_NAMES } from '@/lib/workout/templates';
 
 export const maxDuration = 30;
 
 // AI hanya MENGENALI area nyeri & menulis balasan. Keputusan program ada di substitutions.ts (deterministik),
 // dan baru diterapkan setelah user menekan tombol konfirmasi di UI.
+const AREAS = ['none', 'shoulder', 'elbow', 'wrist', 'lower_back', 'knee'] as const;
+// Gagal kompilasi bila daftar di atas tidak sinkron dengan PainArea.
+const _sync: Exclude<(typeof AREAS)[number], 'none'> extends PainArea ? PainArea extends Exclude<(typeof AREAS)[number], 'none'> ? true : never : never = true;
+void _sync;
+
 const Out = z.object({
   reply: z.string(),
-  pain_area: z.enum(['none', ...PAIN_AREAS]),
+  pain_area: z.enum(AREAS),
   severity: z.enum(['mild', 'moderate', 'sharp']),
 });
 
@@ -32,8 +36,7 @@ export async function POST(req: Request) {
   const workout = body?.workoutData ? JSON.stringify(body.workoutData).slice(0, 6000) : 'tidak ada';
 
   try {
-    const { object } = await generateObject({
-      model: google('gemini-flash-latest'),
+    const object = await generateStructured({
       schema: Out,
       system: `Kamu Coach Titan, pelatih hipertrofi untuk "Go Shredded" (alat terbatas: dumbbell, pull-up bar, bodyweight, band).
 Gaya: singkat (maks 4 kalimat), tegas tapi suportif, bahasa Indonesia santai (lu/gw).

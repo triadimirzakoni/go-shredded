@@ -179,7 +179,7 @@ function ReviewContent() {
             <circle cx="50" cy="50" r="46" fill="transparent" stroke="currentColor" strokeWidth="8" className="text-emerald-500 transition-all duration-1000 ease-out" strokeDasharray={`${(report?.score || 0) * 2.89} 289`} />
           </svg>
           <div className="text-center">
-            <span className="text-4xl font-black text-white">{report?.score || 0}</span>
+            <span data-testid="report-score" className="text-4xl font-black text-white">{report?.score || 0}</span>
           </div>
         </div>
         <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Overall Performance</p>
@@ -257,6 +257,7 @@ function ReviewContent() {
       {/* Action Button */}
       <div className="fixed bottom-0 left-0 z-50 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl">
         <button 
+          data-testid="review-save"
           onClick={handleSaveProgress} 
           disabled={isSavingMetrics}
           className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black transition-all active:scale-[0.98] disabled:opacity-50"

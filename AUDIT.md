@@ -42,14 +42,32 @@
 | Ulasan mingguan | 7 hari vs 7 hari sebelumnya: sesi vs target, set, tonase, RIR, latihan yang e1RM-nya naik, otot di bawah minimum. Deterministik; persen = `null` (bukan NaN) bila tak ada pembanding |
 | Band bertingkat | Inventori band (light/medium/heavy) dibaca dari onboarding dan diperlakukan sebagai level 1–3 di engine: tangga teknik dulu, baru naik band; hanya naik ke band yang dimiliki; deload turun ke level yang ada. Band **dikecualikan dari e1RM dan tonase** (level bukan kg), UI menampilkan "Band medium", bukan "2kg" |
 
+## Putaran 5: tes E2E
+- 25 tes Playwright di `e2e/` (6 file + setup): onboarding & pratinjau split, Coach (usulan → konfirmasi → sesi benar-benar berganti; "Tidak" tidak mengubah apa pun), arena (isi 1-tap, RIR tanpa default, timer hanya saat set selesai, autosave + muat ulang), rapor (skor engine, narasi AI mock, rapor tersimpan tidak memanggil AI lagi, fallback offline saat AI gagal), dashboard, dan 401 untuk API tanpa login.
+- `data-testid` ditambahkan ke elemen kunci; timer istirahat yang menutupi area klik ditangani lewat helper.
+- Pengaman: menolak jalan tanpa `E2E_CONFIRM_TEST_PROJECT=yes`, memeriksa app & tes menunjuk Supabase yang sama, user uji dihapus di teardown.
+
+## Putaran 6: pra-periksa build Vercel (dari log build yang gagal)
+Build gagal dengan `Module not found: ReadinessForm / RecoveryCard`. Di paket ini kedua file ada dan seluruh 171 import ter-resolve (case-sensitive), jadi file itu tidak sampai ke GitHub (penyebab paling umum: `git commit -am` tidak menyertakan file baru). Skrip `npm run check:imports` kini mendeteksi kasus ini (diuji pada repo simulasi yang meniru kesalahan itu).
+
+Masalah lain yang kutemukan lewat pemeriksaan ini, dan akan muncul sesudah error di atas teratasi:
+| Temuan | Perbaikan |
+|---|---|
+| `tsconfig.json` tanpa `target` = ES5 → **9 error TS2802** (iterasi `Set`/`Map`) di build | `target: ES2017` (9 error → 0, terbukti dengan uji ES5 vs ES2017) |
+| `typescript` di-pin **5.6.3**, `tsconfig.test.json` memakai `ignoreDeprecations: "6.0"` yang ditolak TS 5.6 | Opsi dihapus; `npm test` kompatibel TS 5.6 |
+| `.env.local` ikut ter-clone di Vercel (log: `Environments: .env.local`) → **key ada di repo GitHub** | Wajib rotate semua key & `git rm --cached .env.local`; isi env di dashboard Vercel |
+| `lib/supabase.ts` melempar error samar bila env kosong | Pesan jelas + petunjuk Vercel |
+| Panggilan AI tersebar di 3 route, `ai` kamu v7 (API tak bisa kuverifikasi) | Dipusatkan di `lib/server/ai.ts`; kode aslimu juga sudah memakai `generateObject`/`streamText` |
+| `z.enum(['none', ...PAIN_AREAS])` bergantung inferensi tuple | Tuple `as const` + cek sinkron ke `PainArea` saat kompilasi |
+
 ## Verifikasi (jujur soal batasnya)
-- `npm test`: 7 suite (engine, workout, features, split, repo, weekly, band) lolos.
-- Seluruh UI di-typecheck `tsc` strict dengan stub untuk pustaka eksternal: tipe antar modul milikmu terverifikasi; **prop recharts, API AI SDK, dan perilaku Supabase asli belum**. Slider foto dicek lewat SSR; komponen lain belum dirender di browser.
-- Belum dijalankan: `next build`, Supabase sungguhan, Gemini sungguhan.
+- `npm test`: 7 suite lolos (di sandbox memakai TS 6; opsi yang tidak kompatibel dengan TS 5.6 sudah dibuang).
+- **`next build` tetap belum pernah kujalankan** (sandbox tanpa `next`/jaringan). Pra-periksa yang menyerupainya: typecheck seluruh proyek dengan `target`/`isolatedModules` seperti tsconfig-mu, resolusi import case-sensitive + keterlacakan git. Tipe pustaka eksternal (recharts, AI SDK v7, Supabase) tetap hanya terverifikasi lewat stub, jadi build pertama masih bisa menemukan error lain; kirim lognya dan kubereskan.
+- **E2E belum pernah dijalankan** (tidak ada browser). Terverifikasi: Playwright memuat konfigurasi & menemukan 25 tes, tipe spesifikasi valid, 81 selector cocok dengan UI.
 
 ## Yang masih belum ada / keterbatasan
 - Dimensi "Execution" di rapor tidak terukur tanpa video/sensor.
-- Band: sesi pertama selalu mulai dari level terendah yang dimiliki (belum ada cara menyatakan "gue sudah kuat di medium"); tidak ada band tanpa inventori = perilaku lama (BW).
+- Band: sesi pertama selalu mulai dari level terendah yang dimiliki; tanpa inventori band = perilaku lama (BW).
 - Ulasan mingguan memakai jendela bergulir 7 hari, bukan minggu kalender.
 - Sinyal volume butuh data minimal; minggu pertama pengguna baru tidak mendapat penyesuaian.
-- Tidak ada tes end-to-end/browser. Disarankan Playwright untuk alur login → onboarding → latihan → rapor; ini baru bisa dijalankan di mesinmu setelah `npm install`.
+- E2E hanya mencakup Chromium mobile; tidak mencakup upload foto, Safari/Firefox, maupun Gemini sungguhan.

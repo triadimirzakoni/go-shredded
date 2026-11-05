@@ -48,27 +48,27 @@ export default function LoginPage() {
           <div>
             <label className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Email</label>
             <input 
-              type="email" value={email} onChange={e => setEmail(e.target.value)}
+              data-testid="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)}
               className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 text-white outline-none transition focus:border-emerald-500"
             />
           </div>
           <div>
             <label className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">Password</label>
             <input 
-              type="password" value={password} onChange={e => setPassword(e.target.value)}
+              data-testid="login-password" type="password" value={password} onChange={e => setPassword(e.target.value)}
               className="mt-2 w-full rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 text-white outline-none transition focus:border-emerald-500"
             />
           </div>
 
           <div className="mt-8 flex gap-3 pt-4">
             <button 
-              onClick={() => handleAuth(false)} disabled={loading}
+              data-testid="login-submit" onClick={() => handleAuth(false)} disabled={loading}
               className="flex-1 rounded-2xl bg-white p-4 text-sm font-black uppercase tracking-widest text-black transition active:scale-95 disabled:opacity-50"
             >
               Login
             </button>
             <button 
-              onClick={() => handleAuth(true)} disabled={loading}
+              data-testid="login-signup" onClick={() => handleAuth(true)} disabled={loading}
               className="flex-1 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm font-black uppercase tracking-widest text-white transition active:scale-95 hover:bg-zinc-800 disabled:opacity-50"
             >
               Daftar

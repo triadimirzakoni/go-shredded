@@ -97,7 +97,7 @@ export default function OnboardingPage() {
           <label className={label}><Activity size={14} /> Pengalaman</label>
           <div className="grid grid-cols-3 gap-2">
             {(['Beginner', 'Intermediate', 'Advanced'] as const).map((l) => (
-              <button key={l} onClick={() => setExperience(l)} className={chip(experience === l)}>{l}</button>
+              <button key={l} data-testid={`exp-${l.toLowerCase()}`} onClick={() => setExperience(l)} className={chip(experience === l)}>{l}</button>
             ))}
           </div>
         </div>
@@ -105,12 +105,12 @@ export default function OnboardingPage() {
         <div className="space-y-3">
           <label className={label}><Target size={14} /> Tujuan</label>
           <div className="grid grid-cols-3 gap-2">
-            {GOALS.map((g) => <button key={g.value} onClick={() => setGoal(g.value)} className={chip(goal === g.value)}>{g.label}</button>)}
+            {GOALS.map((g) => <button key={g.value} data-testid={`goal-${g.value}`} onClick={() => setGoal(g.value)} className={chip(goal === g.value)}>{g.label}</button>)}
           </div>
           <p className="text-xs text-zinc-500">Kekuatan memakai rentang reps 5–8 untuk gerakan compound. Bangun otot dan Recomp memakai rentang 8–12.</p>
           <label className={label}>Otot prioritas</label>
           <div className="flex flex-wrap gap-2">
-            {PRIORITIES.map((p) => <button key={p.label} onClick={() => setPriority(p.value)} className={chip(priority === p.value)}>{p.label}</button>)}
+            {PRIORITIES.map((p) => <button key={p.label} data-testid={`priority-${p.value ?? 'none'}`} onClick={() => setPriority(p.value)} className={chip(priority === p.value)}>{p.label}</button>)}
           </div>
         </div>
 
@@ -118,19 +118,19 @@ export default function OnboardingPage() {
           <label className={label}><Clock size={14} /> Jadwal</label>
           <p className="text-xs text-zinc-500">Hari latihan per minggu</p>
           <div className="flex gap-2">
-            {[2, 3, 4, 5, 6].map((d) => <button key={d} onClick={() => setDaysPerWeek(d)} className={chip(daysPerWeek === d)}>{d}</button>)}
+            {[2, 3, 4, 5, 6].map((d) => <button key={d} data-testid={`days-${d}`} onClick={() => setDaysPerWeek(d)} className={chip(daysPerWeek === d)}>{d}</button>)}
           </div>
-          <p className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs font-bold text-emerald-400">Split: {splitFor(daysPerWeek).map((t) => SESSION_LABEL[t]).join(' → ')}</p>
+          <p data-testid="onboarding-split" className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs font-bold text-emerald-400">Split: {splitFor(daysPerWeek).map((t) => SESSION_LABEL[t]).join(' → ')}</p>
           <p className="text-xs text-zinc-500">Durasi maksimal per sesi (menit): set akan dipangkas bila program melebihi waktu ini.</p>
           <div className="flex flex-wrap gap-2">
-            {MINUTES.map((m) => <button key={m} onClick={() => setSessionMinutes(m)} className={chip(sessionMinutes === m)}>{m}</button>)}
+            {MINUTES.map((m) => <button key={m} data-testid={`minutes-${m}`} onClick={() => setSessionMinutes(m)} className={chip(sessionMinutes === m)}>{m}</button>)}
           </div>
         </div>
 
         <div className="space-y-3">
           <label className={label}><Dumbbell size={14} /> Dumbbell tersedia (kg)</label>
           <div className="flex flex-wrap gap-2">
-            {chips.map((w) => <button key={w} onClick={() => toggleDb(w)} className={chip(dumbbells.includes(w))}>{w}</button>)}
+            {chips.map((w) => <button key={w} data-testid={`dumbbell-${w}`} aria-pressed={dumbbells.includes(w)} onClick={() => toggleDb(w)} className={chip(dumbbells.includes(w))}>{w}</button>)}
           </div>
           <div className="flex gap-2">
             <input type="number" inputMode="decimal" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Beban lain, mis. 3"
@@ -155,7 +155,7 @@ export default function OnboardingPage() {
 
         {error && <p className="text-sm font-semibold text-red-400">{error}</p>}
 
-        <button onClick={handleSubmit} disabled={loading}
+        <button data-testid="onboarding-submit" onClick={handleSubmit} disabled={loading}
           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-5 text-sm font-black uppercase tracking-widest text-black transition-transform active:scale-95 disabled:opacity-60">
           {loading ? 'MENYIMPAN...' : 'BUAT PROGRAMKU'} <ArrowRight size={18} />
         </button>
