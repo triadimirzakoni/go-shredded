@@ -1,0 +1,55 @@
+# Go Shredded — Audit, Perbaikan, dan Status
+
+## Temuan di kode lama
+**Logika:** double progression palsu (range tidak disimpan) · loncat beban +2kg hardcode · RIR selalu default 2 · deload instan 10% tanpa plateau/fatigue · ghost logging mengisi dari target · rest timer 90 dtk & ikut nyala saat uncheck.
+**Data:** generate sesi duplikat di 2 hook, sesi berikutnya dipra-buat +3 hari (sesi ganda) · "hari ini" pakai UTC (salah di WIB) · tipe sesi ditebak dari nama · insert tanpa cleanup, update set N+1 · skema DB tidak ada di repo · onboarding menyimpan profil ke `DUMMY_USER_ID`, bukan user login (profil asli tak pernah terbaca) · kartu Readiness 88% / Sleep 7j42m & streak "Active" adalah angka palsu.
+**AI:** skor dikarang Gemini (melanggar prinsip V2.0) · `zod` tidak ada di package.json (build gagal) · route API tanpa auth/rate limit (kuota Gemini bisa dihabiskan siapa saja).
+**Keamanan:** `.env.local` ikut di zip & tidak di-.gitignore · foto progres di bucket publik (`getPublicUrl`) · RLS tidak terlihat di repo.
+
+## Sudah diperbaiki di versi ini
+| Area | Perubahan |
+|---|---|
+| Engine | Double progression nyata (rep range), equipment-aware (tangga tempo/pause/drop-set bila lompatan >15%), plateau 3 sesi, fatigue, micro-deload 15% snap ke beban yang ada, RIR `null` ≠ 0 |
+| Jadwal | Muscle Recovery Matrix + Adaptive Skip, mesocycle 5 minggu (base/overload/peak/deload) yang mengubah volume |
+| Arena | Ghost logging (1-tap isi dari sesi lalu), RIR 1-tap (0/1/2/3+), smart rest timer berbasis RIR, timer tidak nyala saat uncheck, autosave 1,5 dtk |
+| Lobby | Readiness form nyata (tidur/nyeri/stres → potong set), kartu recovery nyata |
+| Penjelas | "Kenapa latihan berubah?" deterministik (jalan tanpa AI), keputusan engine disimpan di DB (`decision` jsonb) |
+| Rapor | Skor dihitung engine (adherence/performa/stimulus/fatigue/progres); Gemini hanya narasi; ada narasi offline bila AI gagal |
+| Onboarding | Inventory alat nyata (dumbbell per kg, band, pull-up bar), pakai user login |
+| Data | Satu repository, tanggal lokal, unique 1 sesi/hari, cleanup bila insert gagal, 1 request simpan set |
+| Keamanan | API wajib login + rate limit + validasi zod, `.gitignore` benar, foto privat + signed URL, RLS lengkap |
+
+## Putaran 2: yang tadinya "belum dikerjakan", kini selesai
+| Fitur | Implementasi |
+|---|---|
+| PR detection | Weight/Rep/Volume PR real-time di baris set (badge 🏆), dibanding rekor historis + set lain di sesi yang sama; sesi pertama suatu latihan tidak dihitung PR |
+| Ghost & rekor setelah refresh | Sebelumnya hilang saat halaman dimuat ulang; kini dipasang ulang dari riwayat (`attachContext`) |
+| e1RM + prediksi goal | Grafik per latihan, regresi linear, garis proyeksi 4 minggu, target e1RM (tersimpan di perangkat), "target tercapai ± N minggu"; menolak memprediksi bila data < 4 sesi / < 2 minggu atau tren tidak naik |
+| Radar volume per otot | Set 7 hari (langsung 1, tidak langsung 0,5) vs target minimum, plus status per otot |
+| Tren tubuh & slider foto | Berat vs pinggang/dada/lengan (sumbu ganda); slider before/after dengan pilihan tanggal, foto via signed URL |
+| Ulasan mesocycle | Ringkasan deterministik (kepatuhan, perubahan e1RM, otot kurang volume); Gemini opsional, ada narasi offline |
+| Chat Coach Titan | **Halamannya sebelumnya tidak pernah ada** (hook saja). Kini ada tab Coach: AI hanya mengenali area nyeri, program diubah oleh tabel deterministik `substitutions.ts`, dan baru diterapkan setelah user menekan "Terapkan" (sesi hari ini dibuat ulang bila belum dimulai). Gejala darurat → diarahkan ke medis |
+| Onboarding granular | Tujuan (bangun otot/recomp/kekuatan → rentang reps), otot prioritas (+1 set), hari/minggu, durasi maksimal sesi (set dipangkas agar muat) |
+| Lingkar dada & lengan | Input di rapor + tren di dashboard |
+| Rate limit | Adapter Upstash Redis (REST, tanpa dependensi) bila dikonfigurasi; fallback memori; teruji dengan fetch palsu |
+| RIR lama | Migrasi 003 mengosongkan RIR dari target buatan versi lama (pembedanya: kolom `decision` kosong) |
+| Kualitas kode | `@ts-nocheck` di review dilepas; bug tipe React 19 (`useRef()` tanpa argumen) diperbaiki; bug store hasil patch saya sendiri tertangkap oleh typecheck dan diperbaiki |
+
+## Putaran 4
+| Fitur | Implementasi |
+|---|---|
+| Full Body A/B | Split 2 hari kini bergantian A (Floor Press, Row, Goblet, RDL, OHP) dan B (Push-up, Pull-up, Bulgarian, RDL ringan, Curl); dada, punggung, quads, hamstrings, glutes kena langsung di kedua hari. Varian ditentukan dari nama sesi Full terakhir (aman untuk data lama) |
+| Ulasan mingguan | 7 hari vs 7 hari sebelumnya: sesi vs target, set, tonase, RIR, latihan yang e1RM-nya naik, otot di bawah minimum. Deterministik; persen = `null` (bukan NaN) bila tak ada pembanding |
+| Band bertingkat | Inventori band (light/medium/heavy) dibaca dari onboarding dan diperlakukan sebagai level 1–3 di engine: tangga teknik dulu, baru naik band; hanya naik ke band yang dimiliki; deload turun ke level yang ada. Band **dikecualikan dari e1RM dan tonase** (level bukan kg), UI menampilkan "Band medium", bukan "2kg" |
+
+## Verifikasi (jujur soal batasnya)
+- `npm test`: 7 suite (engine, workout, features, split, repo, weekly, band) lolos.
+- Seluruh UI di-typecheck `tsc` strict dengan stub untuk pustaka eksternal: tipe antar modul milikmu terverifikasi; **prop recharts, API AI SDK, dan perilaku Supabase asli belum**. Slider foto dicek lewat SSR; komponen lain belum dirender di browser.
+- Belum dijalankan: `next build`, Supabase sungguhan, Gemini sungguhan.
+
+## Yang masih belum ada / keterbatasan
+- Dimensi "Execution" di rapor tidak terukur tanpa video/sensor.
+- Band: sesi pertama selalu mulai dari level terendah yang dimiliki (belum ada cara menyatakan "gue sudah kuat di medium"); tidak ada band tanpa inventori = perilaku lama (BW).
+- Ulasan mingguan memakai jendela bergulir 7 hari, bukan minggu kalender.
+- Sinyal volume butuh data minimal; minggu pertama pengguna baru tidak mendapat penyesuaian.
+- Tidak ada tes end-to-end/browser. Disarankan Playwright untuk alur login → onboarding → latihan → rapor; ini baru bisa dijalankan di mesinmu setelah `npm install`.

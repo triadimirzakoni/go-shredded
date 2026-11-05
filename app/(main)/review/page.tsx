@@ -1,4 +1,3 @@
-// @ts-nocheck
 // ==========================================
 // src/app/(main)/review/page.tsx
 // ==========================================
@@ -6,6 +5,11 @@
 
 import { useEffect, useState, Suspense, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { authFetch } from '@/lib/authFetch';
+import { toStoredPhoto } from '@/lib/photos';
+import { SESSION_SELECT, formatSupabaseSession } from '@/lib/workout/mappers';
+import { fetchFinished, loadLoads } from '@/lib/workout/repository';
+import { buildReportInput, fallbackNarrative } from '@/lib/workout/report';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { CheckCircle2, TrendingUp, Timer, Utensils, AlertCircle, ArrowLeft, ArrowRight, Camera, Activity } from 'lucide-react';
 
@@ -27,113 +31,63 @@ function ReviewContent() {
   const [report, setReport] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [breakdown, setBreakdown] = useState<Record<string, number> | null>(null);
   
   // State Body Metrics & Photo
   const [bodyWeight, setBodyWeight] = useState('');
   const [waist, setWaist] = useState('');
+  const [chest, setChest] = useState('');
+  const [arm, setArm] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [isSavingMetrics, setIsSavingMetrics] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 1. FETCH ATAU GENERATE REPORT AI
+  // 1. LOAD RAPOR: skor dihitung engine (deterministik), AI hanya menarasikan.
   useEffect(() => {
     async function loadReport() {
       try {
         setIsLoading(true);
-        
-        // 0. Ambil user login (Wajib demi keamanan)
         const { data: { user }, error: authErr } = await supabase.auth.getUser();
         if (authErr || !user) throw new Error("Anda harus login.");
 
-        // 1. Ambil data sesi dari Supabase
-        let query = supabase
-          .from('workout_sessions')
-          .select(`
-            id, 
-            routine_name, 
-            ai_score, 
-            recovery_hours_needed, 
-            ai_highlights, 
-            ai_feedback, 
-            exercise_targets (
-              exercises (name), 
-              target_weight, 
-              target_reps, 
-              target_sets, 
-              set_records (actual_weight, actual_reps, is_completed)
-            )
-          `)
-          .eq('user_id', user.id); // 🟢 FIX KUNCI KEAMANAN
-        
-        if (sessionId) {
-          query = query.eq('id', sessionId);
-        } else {
-          // Jika tidak ada ID di URL, ambil sesi terakhir yang baru selesai hari ini
-          query = query.eq('is_finished', true).order('date', { ascending: false }).limit(1);
-        }
+        let query = supabase.from('workout_sessions').select(SESSION_SELECT).eq('user_id', user.id);
+        query = sessionId
+          ? query.eq('id', sessionId)
+          : query.eq('is_finished', true).order('date', { ascending: false }).limit(1);
+        const { data: row, error: dbError } = await query.maybeSingle();
+        if (dbError || !row) { setErrorMsg("Data workout tidak ditemukan."); return; }
+        const session = formatSupabaseSession(row);
 
-        const { data: sessionData, error: dbError } = await query.single();
-        
-        if (dbError || !sessionData) {
-          setErrorMsg("Data workout tidak ditemukan.");
-          return setIsLoading(false);
-        }
+        const [{ loads, bandLevels }, finished] = await Promise.all([loadLoads(supabase, user.id), fetchFinished(supabase, user.id)]);
+        const input = buildReportInput(session, finished.some((f) => f.id === session.id) ? finished : [session, ...finished], loads, bandLevels);
+        setBreakdown(input.grade.breakdown);
 
-        // 2. Jika AI Score sudah ada di database, langsung pakai (TIDAK PERLU PANGGIL AI LAGI)
-        if (sessionData.ai_score !== null && sessionData.ai_score !== undefined) {
+        // Rapor sudah tersimpan -> pakai (tidak panggil AI lagi)
+        if (session.aiScore !== undefined && session.aiFeedback) {
           setReport({
-            score: sessionData.ai_score,
-            recoveryHours: sessionData.recovery_hours_needed || 48,
-            volumeShift: 0, // Fallback jika tidak tersimpan
-            highlights: sessionData.ai_highlights || ["Sesi latihan diselesaikan dengan baik."],
-            coachVerdict: sessionData.ai_feedback || "Kerja bagus. Lanjutkan progresmu minggu depan.",
-            nutrition: "Pastikan konsumsi protein minimal 30g setelah sesi ini."
+            score: session.aiScore, recoveryHours: session.recoveryHoursNeeded ?? input.grade.recoveryHours, volumeShift: 0,
+            highlights: session.aiHighlights ?? [], coachVerdict: session.aiFeedback, nutrition: fallbackNarrative(input).nutrition,
           });
-          return setIsLoading(false);
+          return;
         }
 
-        // 3. Jika belum ada AI Score, kita panggil API (Route Handler) kita
-        const payload = {
-          workoutData: sessionData.exercise_targets.map((ex: any) => ({
-            name: ex.exercises.name,
-            target: `${ex.target_sets} sets x ${ex.target_reps} reps @ ${ex.target_weight}kg`,
-            actual: ex.set_records.filter((s:any) => s.is_completed).map((s:any) => `${s.actual_reps} reps @ ${s.actual_weight}kg`)
-          }))
-        };
+        let narrative = fallbackNarrative(input);
+        try {
+          const res = await authFetch('/api/report', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionType: input.sessionType, grade: input.grade, exercises: input.exercises }),
+          });
+          if (res.ok) narrative = await res.json();
+        } catch { /* pakai narasi offline */ }
 
-        const res = await fetch('/api/report', { 
-          method: 'POST', 
-          headers: { 'Content-Type': 'application/json' }, 
-          body: JSON.stringify(payload) 
-        });
-
-        if (res.ok) {
-          const aiData = await res.json();
-          setReport(aiData);
-
-          // SIMPAN HASIL AI KE DATABASE AGAR PERMANEN
-          await supabase.from('workout_sessions').update({
-            ai_score: aiData.score,
-            recovery_hours_needed: aiData.recoveryHours,
-            ai_highlights: aiData.highlights,
-            ai_feedback: aiData.coachVerdict
-          }).eq('id', sessionData.id);
-          
-        } else {
-          // Tangkap error 500 dari backend
-          const errData = await res.json();
-          setErrorMsg(errData.error || "Gagal membuat AI Report.");
-        }
-      } catch (error) {
+        setReport({ score: input.grade.score, recoveryHours: input.grade.recoveryHours, volumeShift: 0, ...narrative });
+        await supabase.from('workout_sessions').update({
+          ai_score: input.grade.score, recovery_hours_needed: input.grade.recoveryHours,
+          ai_highlights: narrative.highlights, ai_feedback: narrative.coachVerdict,
+        }).eq('id', session.id);
+      } catch (error: any) {
         console.error("System Error Review:", error);
-        setReport({
-          score: 0,
-          recoveryHours: 24,
-          volumeShift: 0,
-          highlights: ["Data sedang diamankan."],
-          coachVerdict: "Coach AI sedang offline. Tapi data bebanmu sudah tersimpan aman untuk auto-regulation minggu depan.",
-          nutrition: "Istirahat yang cukup."
-        });
+        setErrorMsg(error?.message || "Gagal memuat rapor.");
       } finally {
         setIsLoading(false);
       }
@@ -160,15 +114,16 @@ function ReviewContent() {
         
         if (uploadError) throw uploadError;
 
-        const { data } = supabase.storage.from('progress_photos').getPublicUrl(fileName);
-        photoUrl = data.publicUrl;
+        photoUrl = toStoredPhoto(fileName); // bucket privat: simpan path, bukan URL publik
       }
 
-      if (bodyWeight || waist || photoUrl) {
+      if (bodyWeight || waist || chest || arm || photoUrl) {
         await supabase.from('body_metrics').insert({
           user_id: user.id,
           body_weight: bodyWeight ? parseFloat(bodyWeight) : null,
           waist: waist ? parseFloat(waist) : null,
+          chest: chest ? parseFloat(chest) : null,
+          arm: arm ? parseFloat(arm) : null,
           photo_url: photoUrl
         });
       }
@@ -230,6 +185,18 @@ function ReviewContent() {
         <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">Overall Performance</p>
       </div>
 
+      {/* Rincian skor (deterministik) */}
+      {breakdown && (
+        <div className="mt-6 grid grid-cols-5 gap-2 text-center">
+          {[['Adherence', 'adherence'], ['Performa', 'performance'], ['Stimulus', 'stimulus'], ['Fatigue', 'fatigue'], ['Progres', 'progression']].map(([label, k]) => (
+            <div key={k} className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-3">
+              <p className="text-lg font-black text-white">{breakdown[k]}</p>
+              <p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-500">{label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Coach Verdict */}
       <div className="relative mt-8 overflow-hidden rounded-[2rem] border border-emerald-500/20 bg-emerald-500/5 p-6 sm:p-8">
         <div className="absolute -right-4 -top-4 text-emerald-500/10"><AlertCircle size={120} /></div>
@@ -268,6 +235,14 @@ function ReviewContent() {
             <div>
               <label className="text-xs font-bold uppercase tracking-[0.25em] text-zinc-500">Waist (cm)</label>
               <input type="number" value={waist} onChange={e=>setWaist(e.target.value)} placeholder="e.g. 80" className="mt-2 w-full rounded-2xl border border-zinc-700 bg-zinc-950/80 p-3 text-white outline-none transition focus:border-emerald-500" />
+            </div>
+            <div>
+              <label className="text-xs font-bold uppercase tracking-[0.25em] text-zinc-500">Chest (cm)</label>
+              <input type="number" value={chest} onChange={e=>setChest(e.target.value)} placeholder="e.g. 95" className="mt-2 w-full rounded-2xl border border-zinc-700 bg-zinc-950/80 p-3 text-white outline-none transition focus:border-emerald-500" />
+            </div>
+            <div>
+              <label className="text-xs font-bold uppercase tracking-[0.25em] text-zinc-500">Arm (cm)</label>
+              <input type="number" value={arm} onChange={e=>setArm(e.target.value)} placeholder="e.g. 33" className="mt-2 w-full rounded-2xl border border-zinc-700 bg-zinc-950/80 p-3 text-white outline-none transition focus:border-emerald-500" />
             </div>
           </div>
           

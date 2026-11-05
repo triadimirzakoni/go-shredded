@@ -4,15 +4,23 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { useFetchTodayWorkout } from '@/hooks/useFetchTodayWorkout';
-import { useSyncRealization } from '@/hooks/useSyncRealization';
+import { useSyncRealization, useAutosave } from '@/hooks/useSyncRealization';
+import ReadinessForm from '@/components/workout/ReadinessForm';
+import RecoveryCard from '@/components/workout/RecoveryCard';
+import { explainDecision, techniqueLabel } from '@/lib/engine/explain';
+import { formatLoad } from '@/lib/engine/loads';
+import type { Readiness } from '@/types';
 import SetRowInput from '@/components/workout/SetRowInput';
 import RestTimer from '@/components/workout/RestTimer';
 import { CheckCircle2, Zap, Moon, Activity, Flame, ArrowRight, Shield } from 'lucide-react';
 
 export default function Home() {
-  const { currentSession, startSession, finishWorkout } = useWorkoutStore();
+  const { currentSession, startSession, finishWorkout, planMeta } = useWorkoutStore();
   const { fetchWorkout, isLoading, error } = useFetchTodayWorkout();
-  const { syncAndGenerateNext } = useSyncRealization();
+  const { finish, submitReadiness } = useSyncRealization();
+  useAutosave();
+  const [readinessNote, setReadinessNote] = useState<string | null>(null);
+  const [readinessDone, setReadinessDone] = useState(false);
   
   const [isSyncing, setIsSyncing] = useState(false);
   const [isStarted, setIsStarted] = useState(false); // State untuk memisahkan "Lobby" dan "Arena"
@@ -36,13 +44,26 @@ export default function Home() {
     if (!currentSession) return;
     setIsSyncing(true);
     try {
-      await syncAndGenerateNext(currentSession);
+      await finish(currentSession);
       finishWorkout();
       router.push('/review');
     } catch (error) {
       console.error("Gagal menyelesaikan workout:", error);
       alert("Terjadi kesalahan jaringan.");
       setIsSyncing(false);
+    }
+  };
+
+  const handleReadiness = async (r: Readiness) => {
+    if (!currentSession) return;
+    try {
+      const { session, note } = await submitReadiness(currentSession, r);
+      startSession(session);
+      setReadinessNote(note ?? 'Kondisimu oke, target hari ini tidak diubah.');
+      setReadinessDone(true);
+    } catch (e) {
+      console.error(e);
+      setReadinessNote('Gagal menyimpan kesiapan, latihan tetap bisa dimulai.');
     }
   };
 
@@ -101,7 +122,7 @@ export default function Home() {
   // ------------------------------------------------------------------
   if (!isStarted && !hasStartedAnySet) {
     // Dynamic Coach Quote
-    const coachQuote = currentSession.sessionType === 'Legs' 
+    const coachQuote = (currentSession.sessionType === 'Legs' || currentSession.sessionType === 'Lower') 
       ? "Mental adalah kunci hari ini. Never skip leg day!"
       : currentSession.sessionType === 'Pull' 
       ? "Fokus pada kontraksi punggungmu. Tarik dengan siku, bukan telapak tangan."
@@ -113,19 +134,13 @@ export default function Home() {
           <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-500">{greeting}, Athlete</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Ready to crush it?</h1>
 
-          {/* Biometrics Dashboard */}
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            <div className="rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5">
-              <Activity className="mb-2 text-emerald-500" size={20} />
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Readiness</p>
-              <p className="mt-1 text-2xl font-black text-emerald-400">88<span className="text-sm">%</span></p>
-            </div>
-            <div className="rounded-[1.5rem] border border-zinc-800 bg-zinc-900/50 p-5">
-              <Moon className="mb-2 text-blue-400" size={20} />
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Sleep</p>
-              <p className="mt-1 text-2xl font-black text-white">7<span className="text-sm font-medium text-zinc-500">h</span> 42<span className="text-sm font-medium text-zinc-500">m</span></p>
-            </div>
-          </div>
+          {/* Recovery nyata dari riwayat latihan */}
+          {planMeta?.choice && <RecoveryCard choice={planMeta.choice} />}
+
+          {/* Readiness nyata (bukan angka dummy) */}
+          {!readinessDone
+            ? <ReadinessForm onSubmit={handleReadiness} />
+            : <p className="mt-6 rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-zinc-300">{readinessNote}</p>}
 
           {/* Coach Titan Message */}
           <div className="mt-6 overflow-hidden rounded-[2rem] border border-zinc-800 bg-zinc-900/80 p-6 relative">
@@ -206,23 +221,24 @@ export default function Home() {
                 <h2 className="text-lg font-black leading-tight text-white">{ex.exerciseName}</h2>
                 <div className="mt-2 flex items-center gap-3">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
-                    Target: <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-300">{ex.targetWeight}kg × {ex.targetReps}</span>
-                  </p>
-                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-emerald-500/70 border-l border-zinc-800 pl-3">
-                    Beat your PR!
+                    Target: <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-300">{formatLoad(ex.targetWeight, ex.equipmentType === 'Resistance Band' ? 'band' : 'kg')} × {ex.targetReps} <span className="text-zinc-500">({ex.repMin}-{ex.repMax})</span></span>
                   </p>
                 </div>
+                {ex.decision && (
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-400">{explainDecision(ex.decision, ex.exerciseName, ex.equipmentType === 'Resistance Band' ? 'band' : 'kg')}</p>
+                )}
+                {ex.cue && <p className="mt-1 text-[11px] italic text-zinc-600">Cue: {ex.cue}</p>}
               </div>
-              {ex.intensityTag && (
+              {ex.technique && (
                 <span className="inline-flex w-max items-center rounded-lg border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-red-400">
-                  ⚡ {ex.intensityTag}
+                  ⚡ {techniqueLabel(ex.technique)}
                 </span>
               )}
             </div>
 
             <div className="space-y-1">
               {ex.realizedSets.map((set) => (
-                <SetRowInput key={set.id} exerciseId={ex.exerciseId} setRecord={set} />
+                <SetRowInput key={set.id} exerciseId={ex.exerciseId} setRecord={set} isBand={ex.equipmentType === 'Resistance Band'} />
               ))}
             </div>
           </section>

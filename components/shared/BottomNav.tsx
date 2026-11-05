@@ -1,6 +1,6 @@
 'use client';
 import { useRouter, usePathname } from 'next/navigation';
-import { Dumbbell, LayoutDashboard, History } from 'lucide-react';
+import { Dumbbell, LayoutDashboard, History, MessageCircle } from 'lucide-react';
 
 export default function BottomNav() {
   const router = useRouter();
@@ -12,6 +12,7 @@ export default function BottomNav() {
   const navs = [
     { name: 'Workout', path: '/', icon: <Dumbbell size={24} /> },
     { name: 'Dashboard', path: '/progress', icon: <LayoutDashboard size={24} /> },
+    { name: 'Coach', path: '/coach', icon: <MessageCircle size={24} /> },
     { name: 'History', path: '/history', icon: <History size={24} /> },
   ];
 

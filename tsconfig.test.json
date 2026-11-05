@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "ignoreDeprecations": "6.0",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": ".build",
+    "rootDir": ".",
+    "types": [],
+    "baseUrl": ".",
+    "paths": {
+      "@supabase/supabase-js": [
+        "test/stubs/supabase.ts"
+      ]
+    }
+  },
+  "include": [
+    "lib/engine",
+    "lib/workout/templates.ts",
+    "lib/workout/planner.ts",
+    "lib/workout/rotation.ts",
+    "lib/workout/report.ts",
+    "lib/workout/mappers.ts",
+    "lib/workout/date.ts",
+    "lib/workout/analytics.ts",
+    "lib/workout/substitutions.ts",
+    "lib/server/ratelimit.ts",
+    "types",
+    "test"
+  ]
+}

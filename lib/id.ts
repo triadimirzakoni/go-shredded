@@ -1,14 +1,7 @@
-export function generateId(): string {
-  try {
-    // Prefer web crypto if available
-    if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
-      return (crypto as any).randomUUID();
-    }
-  } catch (e) {
-    // Fallthrough to fallback
-  }
-  // Fallback
-  return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-}
-
-export default generateId;
+export const generateId = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
