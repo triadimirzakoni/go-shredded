@@ -1,0 +1,98 @@
+import type { Equipment } from '../engine/types';
+import type { EquipmentType, SessionType } from '../../types';
+
+export interface TemplateExercise {
+  exerciseId: string; // sama dengan UUID yang sudah ada di tabel exercises
+  name: string;
+  equipmentType: EquipmentType;
+  repMin: number;
+  repMax: number;
+  isCompound: boolean;
+  startWeight: number;
+  startSets: number;
+  muscles: Record<string, number>; // direct 1.0 / indirect 0.5
+  cue: string;
+}
+
+export const toEngineEquipment = (e: EquipmentType): Equipment =>
+  e === 'Dumbbell' ? 'dumbbell' : e === 'Bodyweight' ? 'bodyweight' : 'band';
+
+const BASE: Record<'Push' | 'Pull' | 'Legs', TemplateExercise[]> = {
+  Push: [
+    { exerciseId: 'a1111111-1111-1111-1111-111111111111', name: 'Dumbbell Floor Press', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 14, startSets: 4, muscles: { chest: 1, triceps: 0.5, front_delt: 0.5 }, cue: 'Siku 45°, pause sebentar saat triceps menyentuh lantai.' },
+    { exerciseId: 'a2222222-2222-2222-2222-222222222222', name: 'One-Arm Shoulder Press', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 10, startSets: 3, muscles: { front_delt: 1, side_delt: 0.5, triceps: 0.5 }, cue: 'Rusuk tertutup, jangan melengkung di punggung bawah.' },
+    { exerciseId: 'a3333333-3333-3333-3333-333333333333', name: 'Incline Push-up', equipmentType: 'Bodyweight', repMin: 10, repMax: 15, isCompound: true, startWeight: 0, startSets: 3, muscles: { chest: 1, triceps: 0.5, front_delt: 0.5 }, cue: 'Badan lurus, turun sampai dada hampir menyentuh.' },
+    { exerciseId: 'a4444444-4444-4444-4444-444444444444', name: 'Band Tricep Extension', equipmentType: 'Resistance Band', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { triceps: 1 }, cue: 'Siku diam, kunci di akhir gerakan 1 detik.' },
+  ],
+  Pull: [
+    { exerciseId: 'b1111111-1111-1111-1111-111111111111', name: 'Pull-up / Band Assisted', equipmentType: 'Bodyweight', repMin: 5, repMax: 10, isCompound: true, startWeight: 0, startSets: 4, muscles: { back: 1, biceps: 0.5, rear_delt: 0.5 }, cue: 'Tarik dengan siku ke pinggang, turun penuh terkontrol.' },
+    { exerciseId: 'b2222222-2222-2222-2222-222222222222', name: 'One-Arm Dumbbell Row', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 16, startSets: 4, muscles: { back: 1, biceps: 0.5, rear_delt: 0.5 }, cue: 'Tarik ke pinggul, bukan ke bahu. Jangan memutar badan.' },
+    { exerciseId: 'b3333333-3333-3333-3333-333333333333', name: 'Resistance Band Face Pull', equipmentType: 'Resistance Band', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { rear_delt: 1, back: 0.5 }, cue: 'Tarik ke arah wajah, buka siku lebar, tahan 1 detik.' },
+    { exerciseId: 'b4444444-4444-4444-4444-444444444444', name: 'Dumbbell Curl', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: false, startWeight: 8, startSets: 3, muscles: { biceps: 1 }, cue: 'Siku menempel badan, turun 3 detik.' },
+  ],
+  Legs: [
+    { exerciseId: 'c1111111-1111-1111-1111-111111111111', name: 'Goblet Squat', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 18, startSets: 4, muscles: { quads: 1, glutes: 0.5 }, cue: 'Dada tegak, lutut searah jari kaki, turun sedalam nyaman.' },
+    { exerciseId: 'c2222222-2222-2222-2222-222222222222', name: 'Bulgarian Split Squat', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 12, startSets: 3, muscles: { quads: 1, glutes: 1 }, cue: 'Condong sedikit ke depan, 80% beban di kaki depan.' },
+    { exerciseId: 'c3333333-3333-3333-3333-333333333333', name: 'Romanian Deadlift', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 16, startSets: 3, muscles: { hamstrings: 1, glutes: 1, back: 0.5 }, cue: 'Pinggul mundur, punggung netral, dumbbell dekat paha.' },
+    { exerciseId: 'c4444444-4444-4444-4444-444444444444', name: 'Glute Bridge', equipmentType: 'Bodyweight', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { glutes: 1, hamstrings: 0.5 }, cue: 'Dorong dari tumit, jepit glutes 1 detik di atas.' },
+  ],
+};
+
+const BASE_ALL = Object.values(BASE).flat();
+/** Ambil latihan dari template dasar (riwayat/progres dibagi lintas split karena exerciseId sama). */
+const ex = (id: string, startSets?: number): TemplateExercise => {
+  const t = BASE_ALL.find((e) => e.exerciseId === id);
+  if (!t) throw new Error(`template tidak ditemukan: ${id}`);
+  return startSets ? { ...t, startSets } : t;
+};
+const PUSHUP = 'a3333333-3333-3333-3333-333333333333';
+const FLOOR = 'a1111111-1111-1111-1111-111111111111', OHP = 'a2222222-2222-2222-2222-222222222222', TRI = 'a4444444-4444-4444-4444-444444444444';
+const PULLUP = 'b1111111-1111-1111-1111-111111111111', ROW = 'b2222222-2222-2222-2222-222222222222', CURL = 'b4444444-4444-4444-4444-444444444444';
+const GOBLET = 'c1111111-1111-1111-1111-111111111111', BULG = 'c2222222-2222-2222-2222-222222222222', RDL = 'c3333333-3333-3333-3333-333333333333', BRIDGE = 'c4444444-4444-4444-4444-444444444444';
+
+export const TEMPLATES: Record<SessionType, TemplateExercise[]> = {
+  ...BASE,
+  Upper: [ex(FLOOR, 3), ex(ROW, 3), ex(OHP, 3), ex(PULLUP, 3), ex(CURL, 2), ex(TRI, 2)],
+  Lower: [ex(GOBLET, 4), ex(RDL, 3), ex(BULG, 3), ex(BRIDGE, 3)],
+  Full: [ex(FLOOR, 3), ex(ROW, 3), ex(GOBLET, 3), ex(RDL, 3), ex(OHP, 2)],
+};
+
+export type FullVariant = 'A' | 'B';
+/** Full Body B: sudut berbeda dari A (push-up, pull-up, bulgarian, RDL ringan, curl) agar tiap otot tetap kena 2x/minggu pada split 2 hari. */
+export const FULL_B: TemplateExercise[] = [ex(PUSHUP, 3), ex(PULLUP, 3), ex(BULG, 3), ex(RDL, 2), ex(CURL, 2)];
+
+export const templatesFor = (type: SessionType, variant?: FullVariant): TemplateExercise[] =>
+  type === 'Full' && variant === 'B' ? FULL_B : TEMPLATES[type];
+
+export const SESSION_LABEL: Record<SessionType, string> = {
+  Push: 'Push', Pull: 'Pull', Legs: 'Legs', Upper: 'Upper Body', Lower: 'Lower Body', Full: 'Full Body',
+};
+
+/** Siklus latihan sesuai hari per minggu. Tiap otot dilatih ~2x/minggu bila hari >= 4. */
+export function splitFor(daysPerWeek: number): SessionType[] {
+  switch (daysPerWeek) {
+    case 2: return ['Full', 'Full'];
+    case 4: return ['Upper', 'Lower', 'Upper', 'Lower'];
+    case 5: return ['Push', 'Pull', 'Legs', 'Upper', 'Lower'];
+    case 6: return ['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs'];
+    default: return ['Push', 'Pull', 'Legs'];
+  }
+}
+
+/** Sesi setelah `last` dalam siklus; undefined bila `last` bukan bagian dari split saat ini. */
+export function nextInSplit(last: SessionType | undefined, split: SessionType[]): SessionType | undefined {
+  const i = last ? split.indexOf(last) : -1;
+  return i < 0 ? undefined : split[(i + 1) % split.length];
+}
+
+/** Latihan pengganti (tidak masuk rotasi normal). Dipakai saat ada cedera/nyeri. */
+export const ALTERNATES: TemplateExercise[] = [
+  { exerciseId: 'd1111111-1111-1111-1111-111111111111', name: 'Dumbbell Lateral Raise', equipmentType: 'Dumbbell', repMin: 10, repMax: 15, isCompound: false, startWeight: 4, startSets: 3, muscles: { side_delt: 1 }, cue: 'Angkat sampai sejajar bahu, siku sedikit menekuk, tanpa ayunan.' },
+  { exerciseId: 'd2222222-2222-2222-2222-222222222222', name: 'Dumbbell Hip Thrust', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 16, startSets: 3, muscles: { glutes: 1, hamstrings: 0.5 }, cue: 'Punggung atas di bangku/sofa, dorong dari tumit, jepit glutes di atas.' },
+  { exerciseId: 'd3333333-3333-3333-3333-333333333333', name: 'Single-Leg Glute Bridge', equipmentType: 'Bodyweight', repMin: 10, repMax: 15, isCompound: false, startWeight: 0, startSets: 3, muscles: { glutes: 1, hamstrings: 0.5 }, cue: 'Pinggul sejajar, jangan memutar badan, kontrol saat turun.' },
+  { exerciseId: 'd4444444-4444-4444-4444-444444444444', name: 'Band Pull-Apart', equipmentType: 'Resistance Band', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { rear_delt: 1, back: 0.5 }, cue: 'Lengan lurus, tarik sampai band menyentuh dada.' },
+];
+
+const ALL = [...Object.values(TEMPLATES).flat(), ...FULL_B, ...ALTERNATES];
+export const EXERCISE_MUSCLES: Record<string, Record<string, number>> = Object.fromEntries(ALL.map((e) => [e.exerciseId, e.muscles]));
+export const EXERCISE_NAMES: Record<string, string> = Object.fromEntries(ALL.map((e) => [e.exerciseId, e.name]));

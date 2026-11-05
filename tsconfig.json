@@ -1,20 +1,48 @@
 {
-  "extends": "../tsconfig.json",
   "compilerOptions": {
-    "noEmit": true,
-    "module": "commonjs",
-    "moduleResolution": "node",
-    "jsx": "preserve",
-    "types": [
-      "node"
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
     ],
-    "incremental": false,
-    "plugins": [],
-    "paths": {}
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./*"
+      ],
+      "*": [
+        "./*"
+      ]
+    },
+    "target": "ES2017"
   },
   "include": [
-    "./**/*.ts",
-    "../playwright.config.ts"
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
   ],
-  "exclude": []
+  "exclude": [
+    "node_modules",
+    "e2e",
+    "test",
+    "scripts",
+    "playwright.config.ts"
+  ]
 }
