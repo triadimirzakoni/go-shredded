@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { currentUser, invalidateDays } from '@/lib/workout/clientData';
 import { applyReadiness, finishSession, saveProgress } from '@/lib/workout/repository';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import type { Readiness, WorkoutSession } from '@/types';
@@ -20,10 +21,11 @@ export function useAutosave() {
 export function useSyncRealization() {
   const finish = useCallback(async (s: WorkoutSession) => {
     await finishSession(supabase, s); // sesi berikutnya dibuat lazy saat dibuka, bukan dipra-buat +3 hari
+    invalidateDays(); // strip minggu & streak harus melihat sesi yang baru selesai
   }, []);
 
   const submitReadiness = useCallback(async (s: WorkoutSession, r: Readiness) => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await currentUser();
     if (!user) throw new Error('Sesi login habis.');
     return applyReadiness(supabase, user.id, s, r);
   }, []);

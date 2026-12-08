@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { currentUser } from '@/lib/workout/clientData';
 import { useRouter } from 'next/navigation';
 import { Calendar, ArrowLeft, ChevronRight, Trophy } from 'lucide-react';
 
@@ -14,7 +15,7 @@ export default function HistoryPage() {
 
 useEffect(() => {
     async function fetchHistory() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await currentUser();
       if (!user) {
         router.push('/login');
         return;

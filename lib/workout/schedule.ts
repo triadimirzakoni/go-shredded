@@ -95,6 +95,16 @@ export function weekStrip(days: number[], records: DayRecord[], now: Date): DayC
   });
 }
 
+export type TodayStatus = 'existing' | 'skipped' | 'rest' | 'due';
+
+/** Hari ini: sudah ada sesi, sudah dilewati, hari istirahat, atau waktunya latihan (tanpa request tambahan). */
+export function todayStatusFrom(records: DayRecord[], days: number[], now: Date): TodayStatus {
+  const today = records.filter((r) => r.localDate === localDateString(now));
+  if (today.some((r) => !r.skipped)) return 'existing';
+  if (today.length) return 'skipped';
+  return isTrainingDay(days, now) ? 'due' : 'rest';
+}
+
 /** Jumlah sesi selesai minggu ini (satu per hari). */
 export function weekDone(records: DayRecord[], now: Date): number {
   const from = localDateString(mondayOf(now));

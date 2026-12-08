@@ -10,8 +10,9 @@ import { History, Target, Activity, TrendingUp, Radar, Scale, Layers, CalendarDa
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
+import { currentUser, profileBundle } from '@/lib/workout/clientData';
 import { resolvePhotoUrls } from '@/lib/photos';
-import { fetchFinished, fetchMesocycleReview, loadLoads } from '@/lib/workout/repository';
+import { fetchFinished, fetchMesocycleReview } from '@/lib/workout/repository';
 import { muscleSetsInWindow, summarizeMesocycle, summarizeWeek } from '@/lib/workout/analytics';
 import type { BodyMetric, WorkoutSession } from '@/types';
 import ScheduleCard from '@/components/schedule/ScheduleCard';
@@ -42,12 +43,12 @@ export default function ProgressPage() {
   useEffect(() => {
     async function load() {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await currentUser();
         if (!user) { setError('Silakan login dulu.'); return; }
 
         const [sessions, prof, review, metricsRes] = await Promise.all([
           fetchFinished(supabase, user.id, 200),
-          loadLoads(supabase, user.id),
+          profileBundle(user.id).then((b) => b.prof), // dibagi dengan useSchedule, tidak diambil dua kali
           fetchMesocycleReview(supabase, user.id),
           supabase.from('body_metrics').select('*').eq('user_id', user.id).order('date', { ascending: true }),
         ]);
@@ -91,7 +92,7 @@ export default function ProgressPage() {
           <>
             <WeekStrip days={schedule.days} records={schedule.records} />
             <Section id="jadwal" icon={<BellRing size={16} />} label="Jadwal & Pengingat">
-              <ScheduleCard days={schedule.days} splitStyle={schedule.splitStyle} sessionMinutes={schedule.sessionMinutes} onSaved={schedule.reload} />
+              <ScheduleCard days={schedule.days} splitStyle={schedule.splitStyle} sessionMinutes={schedule.sessionMinutes} onSaved={() => schedule.reload(true)} />
             </Section>
           </>
         )}

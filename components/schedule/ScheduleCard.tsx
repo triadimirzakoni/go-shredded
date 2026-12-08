@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { BellRing, CalendarPlus, Download, Smartphone } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { currentUser } from '@/lib/workout/clientData';
 import { saveSchedulePrefs } from '@/lib/workout/repository';
 import type { SplitStyle } from '@/lib/workout/templates';
 import { MAX_DAYS, MIN_DAYS, buildIcs, daysLabel, googleCalendarUrl } from '@/lib/workout/schedule';
@@ -41,7 +42,7 @@ export default function ScheduleCard({ days, splitStyle, sessionMinutes, onSaved
   const save = async () => {
     setSaving(true); setMsg(null);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await currentUser();
       if (!user) throw new Error('Silakan login dulu.');
       await saveSchedulePrefs(supabase, user.id, { days: draft, splitStyle: style });
       setMsg(daysChanged

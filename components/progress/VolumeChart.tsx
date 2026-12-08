@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { supabase } from '@/lib/supabase';
+import { currentUser } from '@/lib/workout/clientData';
 
 export default function VolumeChart() {
   const [chartData, setChartData] = useState<any[]>([]);
@@ -14,7 +15,7 @@ export default function VolumeChart() {
   useEffect(() => {
     async function fetchRealVolumeData() {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await currentUser();
         if (!user) return;
 
         // Ambil semua sesi selesai beserta datanya

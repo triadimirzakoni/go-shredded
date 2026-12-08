@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { currentUser } from '@/lib/workout/clientData';
+import { invalidate } from '@/lib/cache';
 import { Dumbbell, Activity, Scale, ArrowRight, Plus, Target, Clock } from 'lucide-react';
 import type { Goal, Priority } from '@/types';
 import DayPicker from '@/components/schedule/DayPicker';
@@ -40,8 +42,8 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) router.push('/login');
+      const user = await currentUser();
+      if (!user) router.push('/login');
     })();
   }, [router]);
 
@@ -60,7 +62,7 @@ export default function OnboardingPage() {
     if (daysPerWeek < MIN_DAYS || daysPerWeek > MAX_DAYS) { setError(`Pilih ${MIN_DAYS}–${MAX_DAYS} hari latihan.`); return; }
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await currentUser();
       if (!user) { router.push('/login'); return; }
 
       const profile = {
@@ -83,6 +85,7 @@ export default function OnboardingPage() {
       ];
       const { error: iErr } = await supabase.from('equipment_inventory').insert(rows);
       if (iErr) throw iErr;
+      invalidate(); // profil & jadwal baru
       router.push('/');
     } catch (e: any) {
       console.error(e);

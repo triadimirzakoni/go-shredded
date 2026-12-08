@@ -5,6 +5,7 @@
 
 import { useEffect, useState, Suspense, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { currentUser } from '@/lib/workout/clientData';
 import { authFetch } from '@/lib/authFetch';
 import { toStoredPhoto } from '@/lib/photos';
 import { SESSION_SELECT, formatSupabaseSession } from '@/lib/workout/mappers';
@@ -50,8 +51,8 @@ function ReviewContent() {
     async function loadReport() {
       try {
         setIsLoading(true);
-        const { data: { user }, error: authErr } = await supabase.auth.getUser();
-        if (authErr || !user) throw new Error("Anda harus login.");
+        const user = await currentUser();
+        if (!user) throw new Error("Anda harus login.");
 
         // Dipaksa 'any': tipe select bertingkat dari supabase-js tidak dapat diandalkan; data dipetakan oleh formatSupabaseSession.
         let query: any = supabase.from('workout_sessions').select(SESSION_SELECT).eq('user_id', user.id);
@@ -112,7 +113,7 @@ function ReviewContent() {
   const handleSaveProgress = async () => {
     setIsSavingMetrics(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await currentUser();
       if (!user) throw new Error("User not found");
 
       let photoUrl = null;

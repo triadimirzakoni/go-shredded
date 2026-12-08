@@ -57,7 +57,7 @@ export default function Home() {
 
   const trainAnyway = async () => {
     setBusy(true);
-    try { await load(true); schedule.reload(); } finally { setBusy(false); }
+    try { await load(true); schedule.reload(true); } finally { setBusy(false); }
   };
 
   const skipToday = async () => {
@@ -67,7 +67,7 @@ export default function Home() {
       await skipSession(supabase, currentSession.id);
       clearSession();
       setDay('skipped');
-      schedule.reload();
+      schedule.reload(true);
     } catch (e) {
       console.error(e);
       alert('Gagal melewati sesi. Cek koneksi.');

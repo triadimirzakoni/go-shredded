@@ -2,7 +2,7 @@ declare const require: (m: string) => any;
 const assert = require('node:assert/strict');
 import {
   buildIcs, defaultTrainingDays, firstOccurrence, googleCalendarUrl, isTrainingDay, mondayOf, nextTrainingDate,
-  normalizeTrainingDays, relativeDayLabel, sortDays, weekDone, weekStreak, weekStrip, type DayRecord,
+  normalizeTrainingDays, relativeDayLabel, sortDays, todayStatusFrom, weekDone, weekStreak, weekStrip, type DayRecord,
 } from '../lib/workout/schedule';
 
 // Selasa 8 Des 2026, 10:00 lokal
@@ -78,5 +78,12 @@ assert.equal(g.hostname, 'calendar.google.com');
 assert.equal(g.searchParams.get('dates'), '20261209T180000/20261209T190000');
 assert.equal(g.searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR');
 assert.equal(g.searchParams.get('ctz'), 'Asia/Jakarta');
+
+// status hari ini dari data yang sudah ada (tanpa request tambahan)
+assert.equal(todayStatusFrom([], MWF, now), 'rest', 'Selasa bukan hari latihan');
+assert.equal(todayStatusFrom([], [2, 4], now), 'due');
+assert.equal(todayStatusFrom([rec('2026-12-08', false, true)], [2, 4], now), 'skipped');
+assert.equal(todayStatusFrom([rec('2026-12-08', false, true), rec('2026-12-08', false)], [2, 4], now), 'existing', 'dilewati lalu tetap latihan');
+assert.equal(todayStatusFrom([rec('2026-12-08', false)], MWF, now), 'existing', 'tetap latihan di hari istirahat');
 
 console.log('schedule.test OK');

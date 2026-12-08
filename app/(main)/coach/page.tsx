@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Send, ShieldAlert } from 'lucide-react';
 import { useCoachChat } from '@/hooks/useAiChat';
 import { supabase } from '@/lib/supabase';
+import { currentUser } from '@/lib/workout/clientData';
 import { addInjury, rebuildTodayIfUntouched } from '@/lib/workout/repository';
 import { AREA_LABEL } from '@/lib/workout/substitutions';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
@@ -29,7 +30,7 @@ export default function CoachPage() {
     const p = msg.proposal;
     setApplying(msgId);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await currentUser();
       if (!user) throw new Error('Sesi login habis.');
       const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content;
       await addInjury(supabase, user.id, p.area, p.severity, p.days, lastUser);
