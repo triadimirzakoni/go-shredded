@@ -123,7 +123,7 @@ export async function loadOrCreateToday(
   const volumeSignals = computeVolumeSignals(finished, now, prof.daysPerWeek);
   if (upperFocus) for (const m of LEG_MUSCLES) delete volumeSignals[m]; // kaki sengaja minimal: jangan ditambah set
   const session = planSession({
-    type: choice.type, variant: choice.type === 'Full' ? nextFullVariant(finished) : undefined, now, localDate, history, loads: prof.loads, bandLevels: prof.bandLevels, experience: prof.experience,
+    type: choice.type, variant: choice.type === 'Full' ? nextFullVariant(finished) : undefined, now, localDate, history, loads: prof.loads, bandLevels: prof.bandLevels, noBands: prof.bandLevels.length === 0, experience: prof.experience,
     goal: prof.goal, priority: prof.priority, sessionMinutes: prof.sessionMinutes, injuryAreas, bests,
     extra: leg ? [leg] : undefined,
     finisher: coreFinisher(finished),

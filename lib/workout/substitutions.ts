@@ -1,6 +1,6 @@
 // Nyeri/cedera -> latihan yang dihindari + pengganti. DETERMINISTIK: AI hanya mengenali area nyeri,
 // keputusan program ada di tabel ini.
-import { ALTERNATES, TemplateExercise } from './templates';
+import { ALTERNATES, NO_BAND, TemplateExercise } from './templates';
 
 export type PainArea = 'shoulder' | 'elbow' | 'wrist' | 'lower_back' | 'knee';
 export type Severity = 'mild' | 'moderate' | 'sharp';
@@ -50,4 +50,26 @@ export function buildProposal(area: PainArea, severity: Severity, nameOf: (id: s
       ? 'Nyeri tajam, menjalar, kesemutan/mati rasa, atau tidak membaik dalam beberapa hari: periksakan ke dokter atau fisioterapis. Program hanya menghindari gerakan pemicu, bukan mengobati.'
       : null,
   };
+}
+
+// ================= Alat yang tidak dimiliki =================
+const DB = (id: string) => NO_BAND.find((a) => a.exerciseId === id)!;
+const REAR_FLY = DB('f2222222-2222-2222-2222-222222222222');
+
+/** Gerakan band -> pengganti dumbbell (otot sasaran sama). */
+export const BAND_SWAPS: Record<string, TemplateExercise> = {
+  'a4444444-4444-4444-4444-444444444444': DB('f1111111-1111-1111-1111-111111111111'), // Band Tricep Extension
+  'b3333333-3333-3333-3333-333333333333': REAR_FLY, // Band Face Pull
+  'd4444444-4444-4444-4444-444444444444': REAR_FLY, // Band Pull-Apart
+};
+
+/** Tanpa band: semua gerakan band diganti dumbbell; pengganti yang sudah ada di sesi tidak digandakan. */
+export function applyEquipment(list: TemplateExercise[], opts: { bands: boolean }): TemplateExercise[] {
+  if (opts.bands) return list;
+  const out: TemplateExercise[] = [];
+  for (const t of list) {
+    const next = t.equipmentType === 'Resistance Band' ? BAND_SWAPS[t.exerciseId] ?? null : t;
+    if (next && !out.some((x) => x.exerciseId === next.exerciseId)) out.push(next);
+  }
+  return out;
 }

@@ -182,3 +182,27 @@ assert.ok(EXERCISE_NAMES[CORE.kegel.exerciseId] && EXERCISE_MUSCLES[CORE.abs[1].
 const rapor = buildReportInput(absDone, [absDone], loads, []);
 assert.ok(Number.isFinite(rapor.grade.score) && rapor.grade.score > 0, 'rapor tetap terhitung dengan finisher');
 console.log('✅ tes finisher core lolos');
+
+// ---- tanpa band: gerakan band diganti dumbbell ----
+const { applyEquipment } = require('../lib/workout/substitutions');
+const { NO_BAND, ALTERNATES } = require('../lib/workout/templates');
+const isBand = (e: any) => e.equipmentType === 'Resistance Band';
+for (const type of ['Push', 'Pull', 'Upper', 'Legs', 'Lower', 'Full'] as SessionType[]) {
+  const s1 = plan(type, now, [], { noBands: true, finisher: coreFinisher([]) });
+  assert.ok(!s1.exercises.some(isBand), `${type} tanpa band masih ada gerakan band`);
+  assert.equal(new Set(s1.exercises.map((e) => e.exerciseId)).size, s1.exercises.length, `${type} ada latihan ganda`);
+}
+const pushNB = plan('Push', now, [], { noBands: true });
+assert.ok(pushNB.exercises.some((e) => e.exerciseName === 'Dumbbell Overhead Tricep Extension'), 'triceps tetap dilatih');
+assert.equal(pushNB.exercises.find((e) => e.exerciseName === 'Dumbbell Overhead Tricep Extension')!.equipmentType, 'Dumbbell');
+const pullNB = plan('Pull', now, [], { noBands: true });
+assert.ok(pullNB.exercises.some((e) => e.exerciseName === 'Dumbbell Rear Delt Fly'), 'bahu belakang tetap dilatih');
+assert.ok(pullNB.exercises.find((e) => e.exerciseName === 'Dumbbell Rear Delt Fly')!.targetWeight > 0, 'pakai beban dumbbell yang ada');
+assert.ok(plan('Push', now).exercises.some(isBand), 'punya band (bawaan tes): gerakan band tetap ada');
+// pengganti cedera yang berupa band juga ikut diganti; pengganti tidak digandakan
+const pullApart = ALTERNATES.find((a: any) => a.name === 'Band Pull-Apart');
+const swapped = applyEquipment([pullApart, NO_BAND[1]], { bands: false });
+assert.deepEqual(swapped.map((e: any) => e.name), ['Dumbbell Rear Delt Fly']);
+assert.equal(applyEquipment([pullApart], { bands: true })[0], pullApart);
+assert.equal(TEMPLATES.Pull[0].name, 'Pull-up', 'nama pull-up tidak lagi menyebut band');
+console.log('✅ tes tanpa band lolos');

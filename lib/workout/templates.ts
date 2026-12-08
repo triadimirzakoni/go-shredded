@@ -27,7 +27,7 @@ const BASE: Record<'Push' | 'Pull' | 'Legs', TemplateExercise[]> = {
     { exerciseId: 'a4444444-4444-4444-4444-444444444444', name: 'Band Tricep Extension', equipmentType: 'Resistance Band', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { triceps: 1 }, cue: 'Siku diam, kunci di akhir gerakan 1 detik.' },
   ],
   Pull: [
-    { exerciseId: 'b1111111-1111-1111-1111-111111111111', name: 'Pull-up / Band Assisted', equipmentType: 'Bodyweight', repMin: 5, repMax: 10, isCompound: true, startWeight: 0, startSets: 4, muscles: { back: 1, biceps: 0.5, rear_delt: 0.5 }, cue: 'Tarik dengan siku ke pinggang, turun penuh terkontrol.' },
+    { exerciseId: 'b1111111-1111-1111-1111-111111111111', name: 'Pull-up', equipmentType: 'Bodyweight', repMin: 5, repMax: 10, isCompound: true, startWeight: 0, startSets: 4, muscles: { back: 1, biceps: 0.5, rear_delt: 0.5 }, cue: 'Tarik dengan siku ke pinggang, turun penuh terkontrol. Belum kuat? Lompat ke atas lalu turun pelan 3–5 detik (negatif).' },
     { exerciseId: 'b2222222-2222-2222-2222-222222222222', name: 'One-Arm Dumbbell Row', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: true, startWeight: 16, startSets: 4, muscles: { back: 1, biceps: 0.5, rear_delt: 0.5 }, cue: 'Tarik ke pinggul, bukan ke bahu. Jangan memutar badan.' },
     { exerciseId: 'b3333333-3333-3333-3333-333333333333', name: 'Resistance Band Face Pull', equipmentType: 'Resistance Band', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { rear_delt: 1, back: 0.5 }, cue: 'Tarik ke arah wajah, buka siku lebar, tahan 1 detik.' },
     { exerciseId: 'b4444444-4444-4444-4444-444444444444', name: 'Dumbbell Curl', equipmentType: 'Dumbbell', repMin: 8, repMax: 12, isCompound: false, startWeight: 8, startSets: 3, muscles: { biceps: 1 }, cue: 'Siku menempel badan, turun 3 detik.' },
@@ -123,6 +123,12 @@ export const CORE = {
   kegel: { exerciseId: 'e3333333-3333-3333-3333-333333333333', name: 'Kegel (tahan 5 detik)', equipmentType: 'Bodyweight', repMin: 10, repMax: 10, isCompound: false, startWeight: 0, startSets: 2, muscles: { pelvic_floor: 1 }, fixed: true, cue: 'Kencangkan otot yang dipakai untuk menahan pipis, tahan 5 detik, lepas 5 detik = 1 rep. Perut, paha, dan bokong tetap rileks; napas normal.' } as TemplateExercise,
 };
 
-const ALL = [...Object.values(TEMPLATES).flat(), ...FULL_B, ...ALTERNATES, ...CORE.abs, CORE.kegel];
+/** Pengganti dumbbell untuk gerakan band, dipakai bila user tidak punya band. */
+export const NO_BAND: TemplateExercise[] = [
+  { exerciseId: 'f1111111-1111-1111-1111-111111111111', name: 'Dumbbell Overhead Tricep Extension', equipmentType: 'Dumbbell', repMin: 10, repMax: 15, isCompound: false, startWeight: 8, startSets: 3, muscles: { triceps: 1 }, cue: 'Satu dumbbell dipegang dua tangan di belakang kepala. Siku menunjuk ke atas dan tetap diam, turun sampai triceps terasa teregang.' },
+  { exerciseId: 'f2222222-2222-2222-2222-222222222222', name: 'Dumbbell Rear Delt Fly', equipmentType: 'Dumbbell', repMin: 12, repMax: 20, isCompound: false, startWeight: 4, startSets: 3, muscles: { rear_delt: 1, back: 0.5 }, cue: 'Badan membungkuk ±45°, siku sedikit menekuk. Buka lengan ke samping sampai sejajar bahu, tahan 1 detik, turun pelan.' },
+];
+
+const ALL = [...Object.values(TEMPLATES).flat(), ...FULL_B, ...ALTERNATES, ...CORE.abs, CORE.kegel, ...NO_BAND];
 export const EXERCISE_MUSCLES: Record<string, Record<string, number>> = Object.fromEntries(ALL.map((e) => [e.exerciseId, e.muscles]));
 export const EXERCISE_NAMES: Record<string, string> = Object.fromEntries(ALL.map((e) => [e.exerciseId, e.name]));

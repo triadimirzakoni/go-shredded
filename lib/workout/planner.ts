@@ -5,7 +5,7 @@ import { phaseForWeek, restSeconds } from '../engine/training';
 import type { Decision, SessionLog } from '../engine/types';
 import type { ExerciseTarget, Experience, Goal, Priority, Readiness, SessionType, WorkoutSession } from '../../types';
 import type { HistoricalBest, VolumeSignal } from './analytics';
-import { applyInjuries, PainArea } from './substitutions';
+import { applyEquipment, applyInjuries, PainArea } from './substitutions';
 import { FullVariant, SESSION_LABEL, TemplateExercise, templatesFor, toEngineEquipment } from './templates';
 
 export type History = Record<string, SessionLog[]>; // exerciseId -> sesi terbaru dulu
@@ -20,6 +20,7 @@ export interface PlanInput {
   history: History;
   loads: number[]; // beban dumbbell yang tersedia
   bandLevels?: number[]; // tingkat band yang dimiliki (1=light, 2=medium, 3=heavy)
+  noBands?: boolean; // user tidak punya band: gerakan band diganti dumbbell
   experience?: Experience;
   goal?: Goal;
   priority?: Priority | null;
@@ -69,7 +70,7 @@ export function planSession(input: PlanInput): WorkoutSession {
   const prioMuscles = input.priority ? PRIORITY_MUSCLES[input.priority] : [];
   const base = templatesFor(input.type, input.variant);
   const extra = (input.extra ?? []).filter((e) => !base.some((b) => b.exerciseId === e.exerciseId));
-  const templates = applyInjuries([...base, ...extra], input.injuryAreas ?? []);
+  const templates = applyEquipment(applyInjuries([...base, ...extra], input.injuryAreas ?? []), { bands: !input.noBands });
   const hasExtra = templates.some((t) => extra.includes(t));
 
   const draftFor = (t: TemplateExercise) => {
