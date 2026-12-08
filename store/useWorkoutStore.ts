@@ -11,6 +11,7 @@ interface WorkoutStore {
   isResting: boolean;
 
   startSession: (session: WorkoutSession) => void;
+  clearSession: () => void;
   setPlanMeta: (m: PlanMeta) => void;
   toggleSetComplete: (exerciseId: string, setId: string) => void;
   updateSetRealization: (exerciseId: string, setId: string, field: 'actualWeight' | 'actualReps', value: number) => void;
@@ -48,6 +49,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   isResting: false,
 
   startSession: (session) => set({ currentSession: session, restTimer: 0, isResting: false }),
+  clearSession: () => set({ currentSession: null, planMeta: null, restTimer: 0, isResting: false }),
   setPlanMeta: (planMeta) => set({ planMeta }),
 
   toggleSetComplete: (exerciseId, setId) => {

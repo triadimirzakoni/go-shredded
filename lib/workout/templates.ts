@@ -68,8 +68,24 @@ export const SESSION_LABEL: Record<SessionType, string> = {
   Push: 'Push', Pull: 'Pull', Legs: 'Legs', Upper: 'Upper Body', Lower: 'Lower Body', Full: 'Full Body',
 };
 
+/** standard = ada hari kaki (PPL / Upper-Lower / Full). upper_focus = tanpa leg day, kaki minimal (lihat minimalLegExercise). */
+export type SplitStyle = 'standard' | 'upper_focus';
+export const SPLIT_STYLES: { value: SplitStyle; label: string; hint: string }[] = [
+  { value: 'standard', label: 'Standar', hint: 'Ada hari khusus kaki.' },
+  { value: 'upper_focus', label: 'Fokus atas', hint: 'Tanpa leg day. 1 gerakan kaki diselipkan kira-kira seminggu sekali.' },
+];
+export const normalizeSplitStyle = (v: unknown): SplitStyle => (v === 'upper_focus' ? 'upper_focus' : 'standard');
+
+/** Kaki minimal untuk split upper_focus: bergantian squat (paha depan) dan RDL (paha belakang/glutes). */
+export const LEG_MINIMAL: { quads: TemplateExercise; hinge: TemplateExercise } = { quads: ex(GOBLET, 3), hinge: ex(RDL, 3) };
+
 /** Siklus latihan sesuai hari per minggu. Tiap otot dilatih ~2x/minggu bila hari >= 4. */
-export function splitFor(daysPerWeek: number): SessionType[] {
+export function splitFor(daysPerWeek: number, style: SplitStyle = 'standard'): SessionType[] {
+  if (style === 'upper_focus') {
+    if (daysPerWeek <= 2) return ['Upper', 'Upper'];
+    const cycle: SessionType[] = ['Push', 'Pull', 'Upper'];
+    return Array.from({ length: Math.min(6, daysPerWeek) }, (_, i) => cycle[i % 3]);
+  }
   switch (daysPerWeek) {
     case 2: return ['Full', 'Full'];
     case 4: return ['Upper', 'Lower', 'Upper', 'Lower'];

@@ -1,6 +1,6 @@
 // Muscle Recovery Matrix + Adaptive Skip.
 import type { SessionType, WorkoutSession } from '../../types';
-import { EXERCISE_MUSCLES, TEMPLATES, nextInSplit, splitFor } from './templates';
+import { EXERCISE_MUSCLES, LEG_MINIMAL, SplitStyle, TEMPLATES, TemplateExercise, nextInSplit, splitFor } from './templates';
 
 export const RECOVERY_HOURS: Record<string, number> = {
   chest: 48, back: 48, front_delt: 48, side_delt: 36, rear_delt: 36,
@@ -41,8 +41,8 @@ export interface Choice { type: SessionType; reason: ChoiceReason; recovery: Par
 
 const READY = 70;
 
-export function pickSessionType(finished: WorkoutSession[], now: Date, daysPerWeek = 3): Choice {
-  const split = splitFor(daysPerWeek);
+export function pickSessionType(finished: WorkoutSession[], now: Date, daysPerWeek = 3, style: SplitStyle = 'standard'): Choice {
+  const split = splitFor(daysPerWeek, style);
   const distinct = [...new Set(split)];
   const muscles = muscleRecovery(lastTrainedByMuscle(finished), now);
   const recovery = Object.fromEntries(distinct.map((t) => [t, sessionRecovery(t, muscles)])) as Partial<Record<SessionType, number>>;
@@ -66,4 +66,19 @@ export function pickSessionType(finished: WorkoutSession[], now: Date, daysPerWe
   return rec(best) >= READY
     ? { type: best, reason: 'adaptive_skip', recovery, muscles }
     : { type: next, reason: 'rotation', recovery, muscles };
+}
+
+/** Kaki dianggap "masih kena" bila dilatih langsung dalam sekian hari terakhir. */
+export const LEG_TOPUP_DAYS = 6;
+
+/**
+ * Split upper_focus: satu gerakan kaki hanya bila kaki tidak dilatih >= 6 hari (± seminggu sekali,
+ * otomatis menyusul bila ada sesi yang dilewati). Bergantian: bagian kaki yang paling lama tidak dilatih.
+ */
+export function minimalLegExercise(finished: WorkoutSession[], now: Date): TemplateExercise | null {
+  const last = lastTrainedByMuscle(finished);
+  const age = (m: string) => (last[m] ? (now.getTime() - new Date(last[m]).getTime()) / 864e5 : Infinity);
+  const quads = age('quads'), hinge = Math.min(age('hamstrings'), age('glutes'));
+  if (Math.min(quads, hinge) < LEG_TOPUP_DAYS) return null;
+  return quads >= hinge ? LEG_MINIMAL.quads : LEG_MINIMAL.hinge;
 }

@@ -5,6 +5,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('readiness tidur kurang memotong set hari ini', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('readiness-toggle').click(); // terlipat secara bawaan
   await page.locator('input[type=range]').first().fill('5'); // slider pertama = jam tidur
   await page.getByTestId('readiness-submit').click();
   await expect(page.getByTestId('readiness-result')).toContainText('target set dipotong 1 per latihan');

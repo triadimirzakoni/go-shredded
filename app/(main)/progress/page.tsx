@@ -6,21 +6,24 @@ import BodyTrendChart from '@/components/progress/BodyTrendChart';
 import PhotoCompare from '@/components/progress/PhotoCompare';
 import MesocycleReview from '@/components/progress/MesocycleReview';
 import WeeklyReview from '@/components/progress/WeeklyReview';
-import { History, Target, Activity, TrendingUp, Radar, Scale, Layers, CalendarDays } from 'lucide-react';
+import { History, Target, Activity, TrendingUp, Radar, Scale, Layers, CalendarDays, BellRing } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { resolvePhotoUrls } from '@/lib/photos';
 import { fetchFinished, fetchMesocycleReview, loadLoads } from '@/lib/workout/repository';
-import { MesoSummary, muscleSetsInWindow, summarizeMesocycle, summarizeWeek } from '@/lib/workout/analytics';
+import { muscleSetsInWindow, summarizeMesocycle, summarizeWeek } from '@/lib/workout/analytics';
 import type { BodyMetric, WorkoutSession } from '@/types';
+import ScheduleCard from '@/components/schedule/ScheduleCard';
+import WeekStrip from '@/components/schedule/WeekStrip';
+import { useSchedule } from '@/hooks/useSchedule';
 
 const card = 'rounded-[1.5rem] border border-zinc-800 bg-zinc-950/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.18)]';
 const title = 'mb-4 flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-zinc-500';
 
-function Section({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Section({ icon, label, children, id }: { icon: ReactNode; label: string; children: ReactNode; id?: string }) {
   return (
-    <section className={card}>
+    <section id={id} className={`${card} scroll-mt-24`}>
       <h3 className={title}>{icon} {label}</h3>
       {children}
     </section>
@@ -30,10 +33,11 @@ function Section({ icon, label, children }: { icon: ReactNode; label: string; ch
 export default function ProgressPage() {
   const [metrics, setMetrics] = useState<BodyMetric[]>([]);
   const [finished, setFinished] = useState<WorkoutSession[]>([]);
-  const [meso, setMeso] = useState<MesoSummary | null>(null);
+  const [review, setReview] = useState<{ sessions: WorkoutSession[]; meso: { length_weeks: number } } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [daysPerWeek, setDaysPerWeek] = useState(3);
+  const schedule = useSchedule();
 
   useEffect(() => {
     async function load() {
@@ -49,7 +53,7 @@ export default function ProgressPage() {
         ]);
         setFinished(sessions);
         setDaysPerWeek(prof.daysPerWeek);
-        if (review) setMeso(summarizeMesocycle(review.sessions, prof.daysPerWeek, review.meso.length_weeks));
+        if (review) setReview(review);
 
         const rows = (metricsRes.data ?? []) as BodyMetric[];
         const urls = await resolvePhotoUrls(rows.map((m) => m.photo_url));
@@ -65,7 +69,10 @@ export default function ProgressPage() {
   }, []);
 
   const weekCount = useMemo(() => finished.filter((s) => Date.parse(s.date) >= Date.now() - 7 * 864e5).length, [finished]);
-  const week = useMemo(() => summarizeWeek(finished, new Date(), daysPerWeek), [finished, daysPerWeek]);
+  // Split fokus atas: kaki sengaja minimal, jadi tidak dilaporkan sebagai "volume rendah" tiap minggu.
+  const ignore = useMemo(() => (schedule.splitStyle === 'upper_focus' ? ['quads', 'hamstrings', 'glutes'] : []), [schedule.splitStyle]);
+  const week = useMemo(() => summarizeWeek(finished, new Date(), daysPerWeek, ignore), [finished, daysPerWeek, ignore]);
+  const meso = useMemo(() => (review ? summarizeMesocycle(review.sessions, daysPerWeek, review.meso.length_weeks, ignore) : null), [review, daysPerWeek, ignore]);
   const muscleSets = useMemo(() => muscleSetsInWindow(finished, new Date(), 7), [finished]);
   const photos = useMemo(() => metrics.filter((m) => m.photo_url).map((m) => ({ url: m.photo_url as string, date: m.date })), [metrics]);
   const latestWeight = [...metrics].reverse().find((m) => m.body_weight !== null)?.body_weight ?? '--';
@@ -79,6 +86,15 @@ export default function ProgressPage() {
       <div className="mx-auto flex max-w-5xl flex-col gap-6 p-5">
         {error && <p className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>}
         {loading && <p className="text-sm text-zinc-500">Memuat data...</p>}
+
+        {schedule.loaded && schedule.days.length > 0 && (
+          <>
+            <WeekStrip days={schedule.days} records={schedule.records} />
+            <Section id="jadwal" icon={<BellRing size={16} />} label="Jadwal & Pengingat">
+              <ScheduleCard days={schedule.days} splitStyle={schedule.splitStyle} sessionMinutes={schedule.sessionMinutes} onSaved={schedule.reload} />
+            </Section>
+          </>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className={card}>

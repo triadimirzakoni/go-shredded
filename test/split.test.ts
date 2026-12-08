@@ -1,7 +1,7 @@
 declare const require: (m: string) => any;
 const assert = require('node:assert/strict');
-import { TEMPLATES, SESSION_LABEL, EXERCISE_NAMES, EXERCISE_MUSCLES, splitFor, nextInSplit } from '../lib/workout/templates';
-import { pickSessionType } from '../lib/workout/rotation';
+import { TEMPLATES, SESSION_LABEL, EXERCISE_NAMES, EXERCISE_MUSCLES, LEG_MINIMAL, splitFor, nextInSplit, normalizeSplitStyle } from '../lib/workout/templates';
+import { minimalLegExercise, pickSessionType } from '../lib/workout/rotation';
 import { planSession, buildHistory, estimateMinutes } from '../lib/workout/planner';
 import { gradeSession } from '../lib/engine/grader';
 import type { SessionType, WorkoutSession } from '../types';
@@ -100,3 +100,57 @@ assert.equal(g('Push'), 48); assert.equal(g('Upper'), 48);
 assert.equal(g('Legs'), 72); assert.equal(g('Lower'), 72); assert.equal(g('Full'), 72);
 
 console.log('✅ semua tes split lolos');
+
+// ---- split "fokus atas": tanpa leg day, kaki minimal ----
+const LEGGY: SessionType[] = ['Legs', 'Lower', 'Full'];
+for (const d of [2, 3, 4, 5, 6]) {
+  const sp = splitFor(d, 'upper_focus');
+  assert.equal(sp.length, d, `upper_focus ${d} hari = ${d} sesi`);
+  assert.ok(!sp.some((t) => LEGGY.includes(t)), `upper_focus ${d} hari tidak boleh punya hari kaki`);
+}
+assert.deepEqual(splitFor(3, 'upper_focus'), ['Push', 'Pull', 'Upper']);
+assert.deepEqual(splitFor(2, 'upper_focus'), ['Upper', 'Upper']);
+assert.deepEqual(splitFor(3), ['Push', 'Pull', 'Legs'], 'bawaan tetap standar');
+assert.equal(normalizeSplitStyle('upper_focus'), 'upper_focus');
+assert.equal(normalizeSplitStyle(null), 'standard');
+assert.equal(normalizeSplitStyle('aneh'), 'standard');
+
+// rotasi upper_focus: Push -> Pull -> Upper -> Push, tidak pernah memilih Legs
+assert.equal(pickSessionType([], new Date(), 3, 'upper_focus').type, 'Push');
+assert.equal(pickSessionType([finishedAt('Push', 24)], new Date(), 3, 'upper_focus').type, 'Pull');
+assert.equal(pickSessionType([finishedAt('Pull', 24)], new Date(), 3, 'upper_focus').type, 'Upper');
+assert.equal(pickSessionType([finishedAt('Upper', 48)], new Date(), 3, 'upper_focus').type, 'Push');
+const fromLegs = pickSessionType([finishedAt('Legs', 24)], new Date(), 3, 'upper_focus');
+assert.ok(!LEGGY.includes(fromLegs.type), 'pindah dari split standar: sesi kaki terakhir tidak membuat Legs dipilih lagi');
+
+// kaki minimal: hanya bila kaki tidak dilatih >= 6 hari, bergantian squat / hinge
+const now = new Date();
+assert.equal(minimalLegExercise([], now), LEG_MINIMAL.quads, 'belum pernah latihan kaki -> squat dulu');
+assert.equal(minimalLegExercise([finishedAt('Legs', 3 * 24)], now), null, 'kaki dilatih 3 hari lalu -> tidak ditambah');
+assert.equal(minimalLegExercise([finishedAt('Push', 24), finishedAt('Pull', 48)], now), LEG_MINIMAL.quads, 'sesi atas tidak dihitung sebagai latihan kaki');
+const squatOnly = plan('Upper', at(7 * 24), [], { extra: [LEG_MINIMAL.quads] });
+const squatDone: WorkoutSession = {
+  ...squatOnly, isFinished: true, date: at(7 * 24).toISOString(),
+  exercises: squatOnly.exercises.map((e) => ({ ...e, realizedSets: e.realizedSets.map((x) => ({ ...x, actualReps: 10, isCompleted: true })) })),
+};
+assert.equal(minimalLegExercise([squatDone], now), LEG_MINIMAL.hinge, 'minggu lalu squat -> minggu ini RDL');
+
+// planner: gerakan kaki ditempel di akhir, nama sesi diberi tanda, tetap muat 60 menit
+const withLeg = plan('Upper', now, [], { extra: [LEG_MINIMAL.quads], sessionMinutes: 60 });
+assert.equal(withLeg.routineName, 'Upper Body Day + Kaki');
+assert.equal(withLeg.exercises[withLeg.exercises.length - 1].exerciseName, 'Goblet Squat');
+assert.ok(withLeg.exercises[withLeg.exercises.length - 1].targetSets >= 2);
+assert.ok(estimateMinutes(withLeg.exercises.map((e) => ({ isCompound: e.isCompound, sets: e.targetSets }))) <= 60);
+assert.equal(plan('Upper', now).routineName, 'Upper Body Day', 'tanpa tambahan: nama tetap');
+const dup = plan('Legs', now, [], { extra: [LEG_MINIMAL.quads] });
+assert.equal(dup.exercises.filter((e) => e.exerciseName === 'Goblet Squat').length, 1, 'tidak dobel bila sudah ada di template');
+assert.equal(dup.routineName, 'Legs Day');
+// ulasan mingguan tidak menagih volume kaki yang sengaja minimal
+const { summarizeWeek } = require('../lib/workout/analytics');
+const upperWeek = [finishedAt('Push', 24), finishedAt('Pull', 72)];
+const { MUSCLE_LABEL } = require('../lib/engine/training');
+const legLabels = ['quads', 'hamstrings', 'glutes'].map((m) => MUSCLE_LABEL[m]);
+assert.ok(legLabels.every((l) => summarizeWeek(upperWeek, now, 3).underVolume.includes(l)), 'tanpa ignore: kaki dilaporkan');
+const ignored = summarizeWeek(upperWeek, now, 3, ['quads', 'hamstrings', 'glutes']).underVolume as string[];
+assert.ok(!legLabels.some((l) => ignored.includes(l)), `kaki tidak dilaporkan: ${ignored}`);
+console.log('✅ tes split fokus atas lolos');

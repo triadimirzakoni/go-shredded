@@ -7,8 +7,10 @@ import { localDateString } from './date';
 import { SESSION_SELECT, formatSupabaseSession } from './mappers';
 import { bestsFromSessions, computeVolumeSignals } from './analytics';
 import { adjustForReadiness, attachContext, buildHistory, nextFullVariant, planSession } from './planner';
-import { Choice, pickSessionType } from './rotation';
+import { Choice, minimalLegExercise, pickSessionType } from './rotation';
+import { SplitStyle, normalizeSplitStyle } from './templates';
 import { PAIN_AREAS, PainArea, Severity } from './substitutions';
+import { DayRecord, isTrainingDay, normalizeTrainingDays, sortDays } from './schedule';
 
 // Hasil query bertingkat (SESSION_SELECT) dipaksa ke tipe eksplisit agar build tidak bergantung pada
 // parser tipe select milik supabase-js. Bentuk datanya divalidasi/dipetakan oleh formatSupabaseSession.
@@ -110,11 +112,17 @@ export async function loadOrCreateToday(sb: SupabaseClient, userId: string, now 
   const [prof, meso, injuryAreas] = await Promise.all([
     loadLoads(sb, userId), currentMesocycle(sb, userId, localDate), fetchInjuries(sb, userId, localDate),
   ]);
-  const choice = pickSessionType(finished, now, prof.daysPerWeek);
+  const { splitStyle } = await loadSchedulePrefs(sb, userId, prof.daysPerWeek);
+  const choice = pickSessionType(finished, now, prof.daysPerWeek, splitStyle);
+  const upperFocus = splitStyle === 'upper_focus';
+  const leg = upperFocus ? minimalLegExercise(finished, now) : null;
+  const volumeSignals = computeVolumeSignals(finished, now, prof.daysPerWeek);
+  if (upperFocus) for (const m of LEG_MUSCLES) delete volumeSignals[m]; // kaki sengaja minimal: jangan ditambah set
   const session = planSession({
     type: choice.type, variant: choice.type === 'Full' ? nextFullVariant(finished) : undefined, now, localDate, history, loads: prof.loads, bandLevels: prof.bandLevels, experience: prof.experience,
     goal: prof.goal, priority: prof.priority, sessionMinutes: prof.sessionMinutes, injuryAreas, bests,
-    volumeSignals: computeVolumeSignals(finished, now, prof.daysPerWeek),
+    extra: leg ? [leg] : undefined,
+    volumeSignals,
     weekNo: meso.week, mesocycleLength: meso.length, mesocycleId: meso.id, newId: generateId,
   });
 
@@ -209,4 +217,48 @@ export async function applyReadiness(sb: SupabaseClient, userId: string, s: Work
     if (removed.length) must(await sb.from('set_records').delete().in('id', removed), 'trim sets');
   }
   return { session, note };
+}
+
+// ================= Jadwal (005) =================
+
+const LEG_MUSCLES = ['quads', 'hamstrings', 'glutes'];
+
+export interface SchedulePrefs { days: number[]; splitStyle: SplitStyle }
+
+/** Hari latihan + gaya split; jatuh ke bawaan bila kolom belum ada (005 belum dijalankan) atau kosong. */
+export async function loadSchedulePrefs(sb: SupabaseClient, userId: string, daysPerWeek: number): Promise<SchedulePrefs> {
+  const { data, error } = await sb.from('user_profiles').select('training_days, split_style').eq('id', userId).maybeSingle();
+  if (error) console.warn('user_profiles.training_days/split_style belum ada, jalankan supabase/005_schedule.sql', error.message);
+  const row = data as { training_days?: unknown; split_style?: unknown } | null;
+  return { days: normalizeTrainingDays(row?.training_days, daysPerWeek), splitStyle: normalizeSplitStyle(row?.split_style) };
+}
+
+export async function saveSchedulePrefs(sb: SupabaseClient, userId: string, prefs: SchedulePrefs) {
+  const clean = sortDays([...new Set(prefs.days)]);
+  must(await sb.from('user_profiles').update({ training_days: clean, days_per_week: clean.length, split_style: prefs.splitStyle }).eq('id', userId), 'jadwal');
+}
+
+/** Status sesi per tanggal (termasuk yang dilewati) sejak `fromDate`, untuk strip minggu & streak. */
+export async function fetchDayRecords(sb: SupabaseClient, userId: string, fromDate: string): Promise<DayRecord[]> {
+  const { data, error } = await sb.from('workout_sessions').select('local_date, status, is_finished')
+    .eq('user_id', userId).gte('local_date', fromDate);
+  if (error) throw error;
+  return ((data ?? []) as { local_date: string; status: string | null; is_finished: boolean | null }[])
+    .map((r) => ({ localDate: r.local_date, finished: Boolean(r.is_finished), skipped: r.status === 'skipped' }));
+}
+
+export type TodayStatus = 'existing' | 'skipped' | 'rest' | 'due';
+
+/** Tanpa membuat apa pun: hari ini sudah ada sesi, sudah dilewati, hari istirahat, atau waktunya latihan. */
+export async function todayStatus(sb: SupabaseClient, userId: string, trainingDays: number[], now = new Date()): Promise<TodayStatus> {
+  const records = await fetchDayRecords(sb, userId, localDateString(now));
+  const today = records.filter((r) => r.localDate === localDateString(now));
+  if (today.some((r) => !r.skipped)) return 'existing';
+  if (today.length) return 'skipped';
+  return isTrainingDay(trainingDays, now) ? 'due' : 'rest';
+}
+
+/** Lewati sesi hari ini. Hanya untuk sesi yang belum ada set selesai (dipanggil dari lobby). */
+export async function skipSession(sb: SupabaseClient, sessionId: string) {
+  must(await sb.from('workout_sessions').update({ status: 'skipped' }).eq('id', sessionId).eq('is_finished', false), 'skip');
 }

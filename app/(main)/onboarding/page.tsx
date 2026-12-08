@@ -3,9 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { SESSION_LABEL, splitFor } from '@/lib/workout/templates';
 import { Dumbbell, Activity, Scale, ArrowRight, Plus, Target, Clock } from 'lucide-react';
 import type { Goal, Priority } from '@/types';
+import DayPicker from '@/components/schedule/DayPicker';
+import SplitStylePicker from '@/components/schedule/SplitStylePicker';
+import type { SplitStyle } from '@/lib/workout/templates';
+import { MAX_DAYS, MIN_DAYS, defaultTrainingDays } from '@/lib/workout/schedule';
 
 const GOALS: { value: Goal; label: string }[] = [
   { value: 'build_muscle', label: 'Bangun otot' }, { value: 'recomp', label: 'Recomp' }, { value: 'strength', label: 'Kekuatan' },
@@ -26,7 +29,9 @@ export default function OnboardingPage() {
   const [bodyWeight, setBodyWeight] = useState(70);
   const [goal, setGoal] = useState<Goal>('build_muscle');
   const [priority, setPriority] = useState<Priority | null>(null);
-  const [daysPerWeek, setDaysPerWeek] = useState(3);
+  const [trainingDays, setTrainingDays] = useState<number[]>(defaultTrainingDays(3));
+  const daysPerWeek = trainingDays.length;
+  const [splitStyle, setSplitStyle] = useState<SplitStyle>('standard');
   const [sessionMinutes, setSessionMinutes] = useState(60);
   const [dumbbells, setDumbbells] = useState<number[]>([5, 10, 15, 20]);
   const [custom, setCustom] = useState('');
@@ -52,15 +57,22 @@ export default function OnboardingPage() {
   const handleSubmit = async () => {
     setError(null);
     if (dumbbells.length === 0) { setError('Pilih minimal satu dumbbell.'); return; }
+    if (daysPerWeek < MIN_DAYS || daysPerWeek > MAX_DAYS) { setError(`Pilih ${MIN_DAYS}–${MAX_DAYS} hari latihan.`); return; }
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push('/login'); return; }
 
-      const { error: pErr } = await supabase.from('user_profiles').upsert({
+      const profile = {
         id: user.id, experience_level: experience, body_weight: bodyWeight, max_dumbbell_weight: Math.max(...dumbbells),
         goal, priority_muscle: priority, days_per_week: daysPerWeek, session_minutes: sessionMinutes,
-      });
+      };
+      let { error: pErr } = await supabase.from('user_profiles').upsert({ ...profile, training_days: trainingDays, split_style: splitStyle });
+      if (/training_days|split_style/.test(pErr?.message ?? '')) {
+        // 005 belum dijalankan: simpan tanpa hari spesifik (app memakai hari bawaan dari jumlah hari).
+        console.warn('Jalankan supabase/005_schedule.sql agar hari latihan tersimpan.');
+        ({ error: pErr } = await supabase.from('user_profiles').upsert(profile));
+      }
       if (pErr) throw pErr;
 
       await supabase.from('equipment_inventory').delete().eq('user_id', user.id);
@@ -116,11 +128,13 @@ export default function OnboardingPage() {
 
         <div className="space-y-3">
           <label className={label}><Clock size={14} /> Jadwal</label>
-          <p className="text-xs text-zinc-500">Hari latihan per minggu</p>
-          <div className="flex gap-2">
-            {[2, 3, 4, 5, 6].map((d) => <button key={d} data-testid={`days-${d}`} onClick={() => setDaysPerWeek(d)} className={chip(daysPerWeek === d)}>{d}</button>)}
+          <p className="text-xs text-zinc-500">Hari apa saja kamu latihan? Di hari lain app bilang "istirahat", bukan menagih latihan.</p>
+          <DayPicker value={trainingDays} onChange={setTrainingDays} />
+          <p className="text-xs text-zinc-500">Gaya program</p>
+          <div data-testid="onboarding-split">
+            <SplitStylePicker value={splitStyle} onChange={setSplitStyle} days={daysPerWeek >= MIN_DAYS ? daysPerWeek : 0} />
+            {daysPerWeek < MIN_DAYS && <p className="text-xs font-bold text-amber-400">Pilih minimal {MIN_DAYS} hari</p>}
           </div>
-          <p data-testid="onboarding-split" className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs font-bold text-emerald-400">Split: {splitFor(daysPerWeek).map((t) => SESSION_LABEL[t]).join(' → ')}</p>
           <p className="text-xs text-zinc-500">Durasi maksimal per sesi (menit): set akan dipangkas bila program melebihi waktu ini.</p>
           <div className="flex flex-wrap gap-2">
             {MINUTES.map((m) => <button key={m} data-testid={`minutes-${m}`} onClick={() => setSessionMinutes(m)} className={chip(sessionMinutes === m)}>{m}</button>)}

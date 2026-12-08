@@ -41,6 +41,9 @@ function ReviewContent() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [isSavingMetrics, setIsSavingMetrics] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Check-in badan cukup seminggu sekali: bila sudah ada dalam 7 hari terakhir, form dilipat.
+  const [lastMetricDays, setLastMetricDays] = useState<number | null>(null);
+  const [metricsOpen, setMetricsOpen] = useState(false);
 
   // 1. LOAD RAPOR: skor dihitung engine (deterministik), AI hanya menarasikan.
   useEffect(() => {
@@ -58,6 +61,15 @@ function ReviewContent() {
         const { data: row, error: dbError } = (await query.maybeSingle()) as { data: any | null; error: any };
         if (dbError || !row) { setErrorMsg("Data workout tidak ditemukan."); return; }
         const session = formatSupabaseSession(row);
+
+        if (!sessionId) {
+          const { data: last } = await supabase.from('body_metrics').select('date').eq('user_id', user.id)
+            .order('date', { ascending: false }).limit(1).maybeSingle();
+          const t = last?.date ? Date.parse(last.date) : NaN;
+          const days = Number.isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : null;
+          setLastMetricDays(days);
+          setMetricsOpen(days === null || days >= 7);
+        }
 
         const [{ loads, bandLevels }, finished] = await Promise.all([loadLoads(supabase, user.id), fetchFinished(supabase, user.id)]);
         const input = buildReportInput(session, finished.some((f) => f.id === session.id) ? finished : [session, ...finished], loads, bandLevels);
@@ -129,7 +141,8 @@ function ReviewContent() {
         });
       }
 
-      router.push(sessionId ? '/history' : '/progress');
+      const logged = Boolean(bodyWeight || waist || chest || arm || photoUrl);
+      router.push(sessionId ? '/history' : logged ? '/progress' : '/');
     } catch (error) {
       console.error("Gagal simpan metrik:", error);
       alert("Gagal mengupload foto/data.");
@@ -223,11 +236,19 @@ function ReviewContent() {
       </div>
 
       {/* FORM METRIK & FOTO (Jika BUKAN DARI HISTORY) */}
-      {!sessionId && (
+      {!sessionId && !metricsOpen && (
+        <button data-testid="metrics-toggle" onClick={() => setMetricsOpen(true)}
+          className="mt-8 flex w-full items-center justify-between rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 px-5 py-4 text-left text-xs font-bold text-zinc-400 hover:bg-zinc-900">
+          <span className="flex items-center gap-2"><Activity size={14} className="text-emerald-400" /> Check-in badan sudah {lastMetricDays === 0 ? 'hari ini' : `${lastMetricDays} hari lalu`}</span>
+          <span className="text-zinc-600">Isi lagi?</span>
+        </button>
+      )}
+      {!sessionId && metricsOpen && (
         <div className="mt-8 rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 p-5">
-          <h3 className="mb-4 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">
-            <Activity size={14} /> Log Body Metrics
+          <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">
+            <Activity size={14} /> Check-in mingguan
           </h3>
+          <p className="mb-4 mt-2 text-xs text-zinc-500">Seminggu sekali cukup, semua boleh dikosongkan. Ukur pagi hari sebelum makan biar sebanding.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="text-xs font-bold uppercase tracking-[0.25em] text-zinc-500">Bodyweight (kg)</label>
@@ -263,7 +284,7 @@ function ReviewContent() {
           disabled={isSavingMetrics}
           className="mx-auto flex w-full max-w-2xl items-center justify-center gap-2 rounded-2xl bg-white py-4 text-sm font-black uppercase tracking-widest text-black transition-all active:scale-[0.98] disabled:opacity-50"
         >
-          {isSavingMetrics ? 'SAVING DATA...' : (sessionId ? 'Back To History' : 'Save & View Progress')} <ArrowRight size={18} />
+          {isSavingMetrics ? 'SAVING DATA...' : sessionId ? 'Back To History' : (bodyWeight || waist || chest || arm || photoFile) ? 'Save & View Progress' : 'Selesai'} <ArrowRight size={18} />
         </button>
       </div>
     </div>

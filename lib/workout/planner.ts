@@ -13,6 +13,7 @@ export type History = Record<string, SessionLog[]>; // exerciseId -> sesi terbar
 export interface PlanInput {
   type: SessionType;
   variant?: FullVariant; // hanya untuk Full Body (split 2 hari)
+  extra?: TemplateExercise[]; // ditambahkan di akhir sesi (kaki minimal pada split upper_focus)
   now: Date;
   localDate: string;
   history: History;
@@ -65,7 +66,10 @@ export function planSession(input: PlanInput): WorkoutSession {
   const goal = input.goal ?? 'build_muscle';
   const phase = phaseForWeek(input.weekNo ?? 1, input.mesocycleLength ?? 5);
   const prioMuscles = input.priority ? PRIORITY_MUSCLES[input.priority] : [];
-  const templates = applyInjuries(templatesFor(input.type, input.variant), input.injuryAreas ?? []);
+  const base = templatesFor(input.type, input.variant);
+  const extra = (input.extra ?? []).filter((e) => !base.some((b) => b.exerciseId === e.exerciseId));
+  const templates = applyInjuries([...base, ...extra], input.injuryAreas ?? []);
+  const hasExtra = templates.some((t) => extra.includes(t));
 
   const drafts = templates.map((t) => {
     const hist = input.history[t.exerciseId] ?? [];
@@ -118,7 +122,7 @@ export function planSession(input: PlanInput): WorkoutSession {
 
   return {
     id: input.newId(), date: input.now.toISOString(), localDate: input.localDate,
-    routineName: `${SESSION_LABEL[input.type]}${input.type === 'Full' && input.variant ? ` ${input.variant}` : ''} Day`, sessionType: input.type, exercises, isFinished: false,
+    routineName: `${SESSION_LABEL[input.type]}${input.type === 'Full' && input.variant ? ` ${input.variant}` : ''} Day${hasExtra ? ' + Kaki' : ''}`, sessionType: input.type, exercises, isFinished: false,
     mesocycleId: input.mesocycleId ?? null, weekNo: input.weekNo ?? 1,
   };
 }

@@ -5,40 +5,74 @@ import { useRouter } from 'next/navigation';
 import { useWorkoutStore } from '@/store/useWorkoutStore';
 import { useFetchTodayWorkout } from '@/hooks/useFetchTodayWorkout';
 import { useSyncRealization, useAutosave } from '@/hooks/useSyncRealization';
+import { useSchedule } from '@/hooks/useSchedule';
 import ReadinessForm from '@/components/workout/ReadinessForm';
 import RecoveryCard from '@/components/workout/RecoveryCard';
+import WeekStrip from '@/components/schedule/WeekStrip';
 import { explainDecision, techniqueLabel } from '@/lib/engine/explain';
 import { formatLoad } from '@/lib/engine/loads';
+import { supabase } from '@/lib/supabase';
+import { skipSession } from '@/lib/workout/repository';
+import { nextTrainingDate, relativeDayLabel } from '@/lib/workout/schedule';
 import type { Readiness } from '@/types';
 import SetRowInput from '@/components/workout/SetRowInput';
 import RestTimer from '@/components/workout/RestTimer';
-import { CheckCircle2, Zap, Moon, Activity, Flame, ArrowRight, Shield } from 'lucide-react';
+import { CheckCircle2, Flame, ArrowRight, Moon, ChevronDown, CalendarDays } from 'lucide-react';
+
+type DayState = 'loading' | 'rest' | 'skipped' | 'session';
 
 export default function Home() {
-  const { currentSession, startSession, finishWorkout, planMeta } = useWorkoutStore();
+  const { currentSession, startSession, clearSession, finishWorkout, planMeta } = useWorkoutStore();
   const { fetchWorkout, isLoading, error } = useFetchTodayWorkout();
   const { finish, submitReadiness } = useSyncRealization();
+  const schedule = useSchedule();
   useAutosave();
+  const [day, setDay] = useState<DayState>(currentSession ? 'session' : 'loading');
+  const [readinessOpen, setReadinessOpen] = useState(false);
   const [readinessNote, setReadinessNote] = useState<string | null>(null);
   const [readinessDone, setReadinessDone] = useState(false);
-  
+  const [busy, setBusy] = useState(false);
+
   const [isSyncing, setIsSyncing] = useState(false);
   const [isStarted, setIsStarted] = useState(false); // State untuk memisahkan "Lobby" dan "Arena"
   const router = useRouter();
 
-  // Greeting berdasarkan waktu (Pagi/Siang/Malam)
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+  const greeting = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
+  const next = schedule.days.length ? nextTrainingDate(schedule.days, new Date()) : null;
+  const nextLabel = next ? relativeDayLabel(next, new Date()) : null;
+
+  const load = async (force = false) => {
+    const r = await fetchWorkout({ force });
+    if (!r) return;
+    if (r.kind === 'session') { startSession(r.session); setDay('session'); }
+    else setDay(r.kind);
+  };
 
   useEffect(() => {
-    async function loadData() {
-      if (!currentSession) {
-        const session = await fetchWorkout();
-        if (session) startSession(session);
-      }
-    }
-    loadData();
-  }, [currentSession, fetchWorkout, startSession]);
+    if (currentSession) { setDay('session'); return; }
+    if (day === 'loading') load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSession]);
+
+  const trainAnyway = async () => {
+    setBusy(true);
+    try { await load(true); schedule.reload(); } finally { setBusy(false); }
+  };
+
+  const skipToday = async () => {
+    if (!currentSession) return;
+    setBusy(true);
+    try {
+      await skipSession(supabase, currentSession.id);
+      clearSession();
+      setDay('skipped');
+      schedule.reload();
+    } catch (e) {
+      console.error(e);
+      alert('Gagal melewati sesi. Cek koneksi.');
+    } finally { setBusy(false); }
+  };
 
   const handleFinish = async () => {
     if (!currentSession) return;
@@ -70,17 +104,53 @@ export default function Home() {
   // ------------------------------------------------------------------
   // UI: STATE LOADING / ERROR
   // ------------------------------------------------------------------
-  if (isLoading || (!currentSession && !error)) {
+  if (error) {
+    return <div className="p-10 text-center text-red-500 font-bold">{error}</div>;
+  }
+
+  if (isLoading || day === 'loading' || (day === 'session' && !currentSession)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-black text-white">
         <div className="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-zinc-800 border-t-emerald-500"></div>
-        <p className="animate-pulse text-[10px] font-black uppercase tracking-widest text-zinc-500">Coach Titan is preparing your plan...</p>
+        <p className="animate-pulse text-[10px] font-black uppercase tracking-widest text-zinc-500">Menyiapkan hari ini...</p>
       </div>
     );
   }
 
-  if (error || !currentSession) {
-    return <div className="p-10 text-center text-red-500 font-bold">{error || 'Data kosong'}</div>;
+  // ------------------------------------------------------------------
+  // UI: HARI ISTIRAHAT / DILEWATI (tidak ada sesi yang dibuat)
+  // ------------------------------------------------------------------
+  if (day === 'rest' || day === 'skipped' || !currentSession) {
+    const skipped = day === 'skipped';
+    return (
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(99,102,241,0.12),_transparent_55%),_#020617] p-5 pb-32 text-white">
+        <div className="mx-auto max-w-2xl pt-8">
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-300">{greeting}</p>
+          <h1 data-testid="rest-day" className="mt-2 flex items-center gap-3 text-3xl font-black tracking-tight sm:text-4xl">
+            <Moon className="text-indigo-300" size={30} /> {skipped ? 'Hari ini dilewati' : 'Hari istirahat'}
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+            {skipped
+              ? 'Nggak apa-apa. Satu hari bolong tidak merusak progres; yang penting latihan berikutnya jalan.'
+              : 'Otot tumbuh saat istirahat. Jalan kaki santai, tidur cukup, protein cukup.'}
+            {nextLabel && <> Latihan berikutnya: <b className="text-white">{nextLabel}</b>.</>}
+          </p>
+
+          <WeekStrip days={schedule.days} records={schedule.records} />
+
+          <div className="mt-6 flex flex-col gap-3">
+            <button data-testid="train-anyway" onClick={trainAnyway} disabled={busy}
+              className="rounded-2xl border border-zinc-700 bg-zinc-900/60 py-4 text-sm font-black uppercase tracking-widest text-white transition-all active:scale-95 disabled:opacity-50">
+              {busy ? 'Menyiapkan...' : skipped ? 'Batal, latihan saja' : 'Tetap latihan hari ini'}
+            </button>
+            <button onClick={() => router.push('/progress#jadwal')}
+              className="flex items-center justify-center gap-2 py-2 text-xs font-bold text-zinc-500 hover:text-zinc-300">
+              <CalendarDays size={14} /> Atur jadwal & pengingat
+            </button>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   // ------------------------------------------------------------------
@@ -88,16 +158,19 @@ export default function Home() {
   // ------------------------------------------------------------------
   if (currentSession.isFinished) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.15),_transparent_50%),_#020617] px-6 text-center text-white">
+      <main className="flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.15),_transparent_50%),_#020617] px-6 pb-24 text-center text-white">
         <div className="rounded-full bg-emerald-500/10 p-6 shadow-[0_0_60px_rgba(16,185,129,0.2)]">
           <CheckCircle2 size={80} className="text-emerald-500" strokeWidth={1.5} />
         </div>
         <h1 className="mt-8 text-3xl font-black tracking-tight sm:text-4xl">Session Complete!</h1>
         <p className="mt-4 max-w-sm text-sm font-medium leading-relaxed text-zinc-400">
-          Coach Titan bangga padamu. Ototmu butuh waktu untuk recovery. Istirahatlah, makan protein yang cukup, dan sampai jumpa besok.
+          Beres untuk hari ini. Ototmu butuh waktu recovery: makan protein yang cukup dan tidur.
+          {nextLabel && <> Sampai jumpa <b className="text-white">{nextLabel}</b>.</>}
         </p>
-        
-        <div className="mt-12 flex w-full max-w-xs flex-col gap-3">
+
+        <div className="w-full max-w-sm text-left"><WeekStrip days={schedule.days} records={schedule.records} /></div>
+
+        <div className="mt-8 flex w-full max-w-xs flex-col gap-3">
           <button onClick={() => router.push('/review')} className="rounded-2xl bg-white py-4 font-black uppercase tracking-widest text-black shadow-lg transition-all active:scale-95">
             See Coach Report
           </button>
@@ -118,10 +191,9 @@ export default function Home() {
   const hasStartedAnySet = completedSets > 0;
 
   // ------------------------------------------------------------------
-  // UI: THE LOBBY (PRE-WORKOUT SUMMARY)
+  // UI: THE LOBBY (PRE-WORKOUT SUMMARY): satu tap ke latihan, sisanya opsional
   // ------------------------------------------------------------------
   if (!isStarted && !hasStartedAnySet) {
-    // Dynamic Coach Quote
     const coachQuote = (currentSession.sessionType === 'Legs' || currentSession.sessionType === 'Lower') 
       ? "Mental adalah kunci hari ini. Never skip leg day!"
       : currentSession.sessionType === 'Pull' 
@@ -129,49 +201,51 @@ export default function Home() {
       : "Target beban hari ini menantang. Jaga form press-mu tetap solid.";
 
     return (
-      <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_60%),_#020617] p-5 text-white pb-32">
+      <main className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.1),_transparent_60%),_#020617] p-5 text-white pb-44">
         <div className="mx-auto max-w-2xl pt-8">
-          <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-500">{greeting}, Athlete</p>
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-500">{greeting}</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Ready to crush it?</h1>
 
-          {/* Recovery nyata dari riwayat latihan */}
-          {planMeta?.choice && <RecoveryCard choice={planMeta.choice} />}
-
-          {/* Readiness nyata (bukan angka dummy) */}
-          {!readinessDone
-            ? <ReadinessForm onSubmit={handleReadiness} />
-            : <p data-testid="readiness-result" className="mt-6 rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-zinc-300">{readinessNote}</p>}
-
-          {/* Coach Titan Message */}
-          <div className="mt-6 overflow-hidden rounded-[2rem] border border-zinc-800 bg-zinc-900/80 p-6 relative">
-            <div className="absolute -right-4 -top-4 opacity-5"><Shield size={120} /></div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-black">
-                <Shield size={20} className="fill-current" />
-              </div>
+          {/* Hari ini */}
+          <div className="mt-6 rounded-[1.5rem] border border-zinc-800 bg-black p-5">
+            <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-black uppercase tracking-widest text-white">Coach Titan</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500">AI Head Coach</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Hari ini</p>
+                <p className="mt-1 flex items-center gap-2 text-lg font-black text-white">
+                  <Flame size={18} className="text-orange-500" /> {currentSession.routineName}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-black text-white">{currentSession.exercises.length}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Exercises</p>
               </div>
             </div>
-            <p className="mt-5 text-sm font-medium leading-relaxed text-zinc-300 relative z-10 italic">
-              "{coachQuote}"
-            </p>
+            <p className="mt-3 text-xs italic leading-relaxed text-zinc-500">"{coachQuote}"</p>
           </div>
 
-          {/* Routine Summary */}
-          <div className="mt-6 rounded-[1.5rem] border border-zinc-800 bg-black p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Today's Focus</p>
-              <p className="mt-1 flex items-center gap-2 text-lg font-black text-white">
-                <Flame size={18} className="text-orange-500" /> {currentSession.routineName}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-2xl font-black text-white">{currentSession.exercises.length}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Exercises</p>
-            </div>
-          </div>
+          <WeekStrip days={schedule.days} records={schedule.records} />
+
+          {/* Recovery: hanya bila ada yang perlu diketahui (sesi pertama / jadwal digeser) */}
+          {planMeta?.choice && planMeta.choice.reason !== 'rotation' && <RecoveryCard choice={planMeta.choice} />}
+
+          {/* Readiness: opsional, terlipat */}
+          {readinessDone
+            ? <p data-testid="readiness-result" className="mt-6 rounded-[1.5rem] border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-zinc-300">{readinessNote}</p>
+            : readinessOpen
+              ? <ReadinessForm onSubmit={handleReadiness} />
+              : (
+                <button data-testid="readiness-toggle" onClick={() => setReadinessOpen(true)}
+                  className="mt-6 flex w-full items-center justify-between rounded-[1.5rem] border border-zinc-800 bg-zinc-900/40 px-5 py-4 text-left text-xs font-bold text-zinc-400 transition-colors hover:bg-zinc-900">
+                  <span>Kurang tidur / pegal / stres? <span className="text-zinc-600">Sesuaikan target (opsional)</span></span>
+                  <ChevronDown size={16} />
+                </button>
+              )}
+          {readinessNote && !readinessDone && <p className="mt-3 text-xs text-amber-400">{readinessNote}</p>}
+
+          <button data-testid="skip-today" onClick={skipToday} disabled={busy}
+            className="mt-6 w-full py-2 text-xs font-bold text-zinc-600 hover:text-zinc-400 disabled:opacity-50">
+            {busy ? 'Melewati...' : 'Nggak bisa hari ini? Lewati sesi'}
+          </button>
 
           {/* Action Button: 🟢 FIX bottom-[65px] */}
           <div className="fixed bottom-[65px] left-0 w-full border-t border-zinc-800 bg-zinc-950/90 p-4 pb-safe backdrop-blur-xl z-40">

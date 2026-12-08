@@ -43,3 +43,14 @@ export async function mockAi(context: BrowserContext, counters: { report: number
   });
   return counters;
 }
+
+/**
+ * Di onboarding: pilih tepat `n` hari latihan yang MENCAKUP hari ini (hari lain = hari istirahat, lobby tidak muncul).
+ * Bawaan onboarding = Sen, Rab, Jum.
+ */
+export async function pickTrainingDaysIncludingToday(page: Page, n: number, initial = [1, 3, 5]) {
+  const today = new Date().getDay();
+  const want = Array.from({ length: n }, (_, i) => (today + i) % 7);
+  for (const d of initial) if (!want.includes(d)) await page.getByTestId(`day-${d}`).click();
+  for (const d of want) if (!initial.includes(d)) await page.getByTestId(`day-${d}`).click();
+}

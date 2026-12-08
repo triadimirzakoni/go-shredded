@@ -137,7 +137,8 @@ export interface MesoSummary {
   underVolume: string[];
 }
 
-export function summarizeMesocycle(sessions: WorkoutSession[], daysPerWeek: number, lengthWeeks = 5): MesoSummary {
+/** `ignore`: otot yang sengaja minimal (mis. kaki pada split fokus atas) tidak dilaporkan sebagai volume rendah. */
+export function summarizeMesocycle(sessions: WorkoutSession[], daysPerWeek: number, lengthWeeks = 5, ignore: string[] = []): MesoSummary {
   const sorted = [...sessions].sort((a, b) => a.date.localeCompare(b.date));
   const span = sorted.length > 1 ? (Date.parse(sorted[sorted.length - 1].date) - Date.parse(sorted[0].date)) / (7 * DAY) : 0;
   const weeks = Math.min(lengthWeeks, Math.max(1, Math.ceil(span + 0.01)));
@@ -161,7 +162,7 @@ export function summarizeMesocycle(sessions: WorkoutSession[], daysPerWeek: numb
     avgRir: rirs.length ? Math.round((rirs.reduce((a, b) => a + b, 0) / rirs.length) * 10) / 10 : null, totalSets,
     exercises, stalled: exercises.filter((e) => e.changePct <= 0).map((e) => e.name),
     weeklyMuscleSets,
-    underVolume: Object.keys(MUSCLE_TARGETS).filter((m) => m !== 'front_delt' && (weeklyMuscleSets[m] ?? 0) < MUSCLE_TARGETS[m].mev).map((m) => MUSCLE_LABEL[m]),
+    underVolume: Object.keys(MUSCLE_TARGETS).filter((m) => m !== 'front_delt' && !ignore.includes(m) && (weeklyMuscleSets[m] ?? 0) < MUSCLE_TARGETS[m].mev).map((m) => MUSCLE_LABEL[m]),
   };
 }
 
@@ -231,7 +232,7 @@ export interface WeekSummary {
 const pctChange = (now: number, prev: number): number | null => (prev > 0 ? Math.round(((now - prev) / prev) * 100) : null);
 
 /** 7 hari terakhir vs 7 hari sebelumnya. Tonase = beban × reps (bodyweight tidak dihitung). */
-export function summarizeWeek(finished: WorkoutSession[], now: Date, daysPerWeek: number): WeekSummary {
+export function summarizeWeek(finished: WorkoutSession[], now: Date, daysPerWeek: number, ignore: string[] = []): WeekSummary {
   const t = now.getTime();
   const cur = finished.filter((s) => Date.parse(s.date) >= t - 7 * DAY && Date.parse(s.date) <= t);
   const prev = finished.filter((s) => Date.parse(s.date) >= t - 14 * DAY && Date.parse(s.date) < t - 7 * DAY);
@@ -257,7 +258,7 @@ export function summarizeWeek(finished: WorkoutSession[], now: Date, daysPerWeek
     sets, prevSets, setsChangePct: pctChange(sets, prevSets), tonnage: ton, prevTonnage: prevTon, tonnageChangePct: pctChange(ton, prevTon),
     avgRir: rirs.length ? Math.round((rirs.reduce((a, b) => a + b, 0) / rirs.length) * 10) / 10 : null,
     improved,
-    underVolume: cur.length === 0 ? [] : Object.keys(MUSCLE_TARGETS).filter((m) => m !== 'front_delt' && (weekly[m] ?? 0) < MUSCLE_TARGETS[m].mev).map((m) => MUSCLE_LABEL[m]),
+    underVolume: cur.length === 0 ? [] : Object.keys(MUSCLE_TARGETS).filter((m) => m !== 'front_delt' && !ignore.includes(m) && (weekly[m] ?? 0) < MUSCLE_TARGETS[m].mev).map((m) => MUSCLE_LABEL[m]),
   };
 }
 

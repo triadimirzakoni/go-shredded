@@ -7,17 +7,20 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false, 
-  themeColor: "#000000",
+  themeColor: "#020617",
 };
 
 export const metadata: Metadata = {
   title: "Go Shredded",
   description: "AI Hypertrophy Auto-Regulation",
+  applicationName: "Go Shredded",
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Go Shredded", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body className="antialiased bg-black text-white">
         {children}
         <BottomNav /> {/* 🟢 TAMBAHAN BARU */}
