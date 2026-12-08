@@ -12,6 +12,8 @@ export interface TemplateExercise {
   startSets: number;
   muscles: Record<string, number>; // direct 1.0 / indirect 0.5
   cue: string;
+  /** Target tetap (tidak lewat engine progres), mis. kegel: tahan lebih lama bukan tujuan utamanya. */
+  fixed?: boolean;
 }
 
 export const toEngineEquipment = (e: EquipmentType): Equipment =>
@@ -109,6 +111,18 @@ export const ALTERNATES: TemplateExercise[] = [
   { exerciseId: 'd4444444-4444-4444-4444-444444444444', name: 'Band Pull-Apart', equipmentType: 'Resistance Band', repMin: 12, repMax: 20, isCompound: false, startWeight: 0, startSets: 3, muscles: { rear_delt: 1, back: 0.5 }, cue: 'Lengan lurus, tarik sampai band menyentuh dada.' },
 ];
 
-const ALL = [...Object.values(TEMPLATES).flat(), ...FULL_B, ...ALTERNATES];
+/**
+ * Finisher core di akhir tiap sesi (± 5 menit, tidak ikut dipangkas durasi):
+ * satu gerakan perut (bergantian) + kegel untuk otot dasar panggul.
+ */
+export const CORE = {
+  abs: [
+    { exerciseId: 'e1111111-1111-1111-1111-111111111111', name: 'Reverse Crunch', equipmentType: 'Bodyweight', repMin: 10, repMax: 15, isCompound: false, startWeight: 0, startSets: 2, muscles: { abs: 1 }, cue: 'Gulung pinggul ke arah dada, turun pelan 3 detik. Punggung bawah tetap menempel lantai.' },
+    { exerciseId: 'e2222222-2222-2222-2222-222222222222', name: 'Dead Bug', equipmentType: 'Bodyweight', repMin: 8, repMax: 12, isCompound: false, startWeight: 0, startSets: 2, muscles: { abs: 1 }, cue: 'Hitungan per sisi. Punggung bawah ditekan ke lantai, lengan dan kaki berlawanan turun pelan sambil buang napas.' },
+  ] as TemplateExercise[],
+  kegel: { exerciseId: 'e3333333-3333-3333-3333-333333333333', name: 'Kegel (tahan 5 detik)', equipmentType: 'Bodyweight', repMin: 10, repMax: 10, isCompound: false, startWeight: 0, startSets: 2, muscles: { pelvic_floor: 1 }, fixed: true, cue: 'Kencangkan otot yang dipakai untuk menahan pipis, tahan 5 detik, lepas 5 detik = 1 rep. Perut, paha, dan bokong tetap rileks; napas normal.' } as TemplateExercise,
+};
+
+const ALL = [...Object.values(TEMPLATES).flat(), ...FULL_B, ...ALTERNATES, ...CORE.abs, CORE.kegel];
 export const EXERCISE_MUSCLES: Record<string, Record<string, number>> = Object.fromEntries(ALL.map((e) => [e.exerciseId, e.muscles]));
 export const EXERCISE_NAMES: Record<string, string> = Object.fromEntries(ALL.map((e) => [e.exerciseId, e.name]));

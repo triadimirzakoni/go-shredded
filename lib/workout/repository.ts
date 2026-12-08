@@ -7,7 +7,7 @@ import { localDateString } from './date';
 import { SESSION_SELECT, formatSupabaseSession } from './mappers';
 import { bestsFromSessions, computeVolumeSignals } from './analytics';
 import { adjustForReadiness, attachContext, buildHistory, nextFullVariant, planSession } from './planner';
-import { Choice, minimalLegExercise, pickSessionType } from './rotation';
+import { Choice, coreFinisher, minimalLegExercise, pickSessionType } from './rotation';
 import { SplitStyle, normalizeSplitStyle } from './templates';
 import { PAIN_AREAS, PainArea, Severity } from './substitutions';
 import { DayRecord, isTrainingDay, normalizeTrainingDays, sortDays } from './schedule';
@@ -122,6 +122,7 @@ export async function loadOrCreateToday(sb: SupabaseClient, userId: string, now 
     type: choice.type, variant: choice.type === 'Full' ? nextFullVariant(finished) : undefined, now, localDate, history, loads: prof.loads, bandLevels: prof.bandLevels, experience: prof.experience,
     goal: prof.goal, priority: prof.priority, sessionMinutes: prof.sessionMinutes, injuryAreas, bests,
     extra: leg ? [leg] : undefined,
+    finisher: coreFinisher(finished),
     volumeSignals,
     weekNo: meso.week, mesocycleLength: meso.length, mesocycleId: meso.id, newId: generateId,
   });

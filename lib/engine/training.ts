@@ -34,6 +34,7 @@ export function phaseForWeek(week: number, lengthWeeks = 5): PhaseSpec {
 export const MUSCLE_LABEL: Record<string, string> = {
   chest: 'Dada', back: 'Punggung', front_delt: 'Bahu depan', side_delt: 'Bahu samping', rear_delt: 'Bahu belakang',
   biceps: 'Biceps', triceps: 'Triceps', quads: 'Paha depan', hamstrings: 'Paha belakang', glutes: 'Glutes',
+  abs: 'Perut', pelvic_floor: 'Dasar panggul',
 };
 
 // ---- Volume per otot (direct 1.0 / indirect 0.5) ----

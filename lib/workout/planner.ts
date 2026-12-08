@@ -2,7 +2,7 @@
 import { decideNext } from '../engine/progression';
 import { snapDown } from '../engine/loads';
 import { phaseForWeek, restSeconds } from '../engine/training';
-import type { SessionLog } from '../engine/types';
+import type { Decision, SessionLog } from '../engine/types';
 import type { ExerciseTarget, Experience, Goal, Priority, Readiness, SessionType, WorkoutSession } from '../../types';
 import type { HistoricalBest, VolumeSignal } from './analytics';
 import { applyInjuries, PainArea } from './substitutions';
@@ -14,6 +14,7 @@ export interface PlanInput {
   type: SessionType;
   variant?: FullVariant; // hanya untuk Full Body (split 2 hari)
   extra?: TemplateExercise[]; // ditambahkan di akhir sesi (kaki minimal pada split upper_focus)
+  finisher?: TemplateExercise[]; // core/kegel: SETELAH pemangkasan durasi, jadi tidak pernah dibuang
   now: Date;
   localDate: string;
   history: History;
@@ -71,7 +72,7 @@ export function planSession(input: PlanInput): WorkoutSession {
   const templates = applyInjuries([...base, ...extra], input.injuryAreas ?? []);
   const hasExtra = templates.some((t) => extra.includes(t));
 
-  const drafts = templates.map((t) => {
+  const draftFor = (t: TemplateExercise) => {
     const hist = input.history[t.exerciseId] ?? [];
     const eq = toEngineEquipment(t.equipmentType);
     const { repMin, repMax } = rangeFor(t, goal);
@@ -98,18 +99,24 @@ export function planSession(input: PlanInput): WorkoutSession {
 
     sets = Math.min(MAX_SETS, Math.max(2, sets));
     const decision = volumeAdjust ? { ...d, facts: { ...d.facts, volumeAdjust } } : d;
-    return { t, d: decision, hist, weight, sets, repMin, repMax, isCompound: t.isCompound };
-  });
+    return { t, d: decision as Decision | null, hist, weight, sets, repMin, repMax, isCompound: t.isCompound };
+  };
+  const drafts = templates.map(draftFor);
 
   const fitted = input.sessionMinutes ? fitToDuration(drafts, input.sessionMinutes) : drafts;
 
-  const exercises: ExerciseTarget[] = fitted.map(({ t, d, hist, weight, sets, repMin, repMax }) => {
+  // Finisher: target tetap untuk latihan `fixed` (kegel), engine biasa untuk sisanya (perut).
+  const finisher = (input.finisher ?? []).filter((f) => !templates.some((t) => t.exerciseId === f.exerciseId)).map((t) => t.fixed
+    ? { t, d: null, hist: input.history[t.exerciseId] ?? [], weight: 0, sets: t.startSets, repMin: t.repMin, repMax: t.repMax, isCompound: false }
+    : { ...draftFor(t), sets: t.startSets });
+
+  const exercises: ExerciseTarget[] = [...fitted, ...finisher].map(({ t, d, hist, weight, sets, repMin, repMax }) => {
     const ghostSrc = hist[0]?.sets ?? [];
     return {
       exerciseId: t.exerciseId, exerciseName: t.name, equipmentType: t.equipmentType,
       isCompound: t.isCompound, repMin, repMax,
-      targetWeight: weight, targetReps: Math.min(Math.max(d.targetReps, repMin), repMax), targetSets: sets,
-      technique: d.technique, decision: d, cue: t.cue, best: input.bests?.[t.exerciseId] ?? null,
+      targetWeight: weight, targetReps: Math.min(Math.max(d?.targetReps ?? repMin, repMin), repMax), targetSets: sets,
+      technique: d?.technique ?? null, decision: d, cue: t.cue, best: input.bests?.[t.exerciseId] ?? null,
       realizedSets: Array.from({ length: sets }, (_, i) => {
         const g = ghostSrc[i] ?? ghostSrc[ghostSrc.length - 1];
         return {

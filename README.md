@@ -4,7 +4,7 @@ Sistem kepelatihan hipertrofi: engine progres deterministik + AI hanya sebagai p
 
 ## Setup
 1. **Rotate** semua key lama (Gemini & Supabase) — key lama pernah ada di zip/repo. Salin `.env.example` → `.env.local` dan isi key baru.
-2. Supabase SQL editor, berurutan: `supabase/001_foundation.sql`, `002_migrate_and_secure.sql`, `003_features.sql`, `004_splits.sql`, `005_schedule.sql` (hari latihan; tanpa ini app tetap jalan dengan hari bawaan, tapi pilihan hari tidak tersimpan).
+2. Supabase SQL editor, berurutan: `supabase/001_foundation.sql`, `002_migrate_and_secure.sql`, `003_features.sql`, `004_splits.sql`, `005_schedule.sql` (hari latihan; tanpa ini app tetap jalan dengan hari bawaan, tapi pilihan hari tidak tersimpan), `006_core.sql` (perut + kegel di akhir sesi; **wajib** sebelum deploy, kalau tidak pembuatan sesi gagal).
 3. Storage → bucket `progress_photos` → set **Private**.
 4. (Opsional) isi `UPSTASH_REDIS_REST_URL/TOKEN` agar rate limit konsisten di serverless.
 5. `npm install && npm test && npm run typecheck && npm run dev`

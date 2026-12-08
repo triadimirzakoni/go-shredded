@@ -1,9 +1,10 @@
 declare const require: (m: string) => any;
 const assert = require('node:assert/strict');
-import { TEMPLATES, SESSION_LABEL, EXERCISE_NAMES, EXERCISE_MUSCLES, LEG_MINIMAL, splitFor, nextInSplit, normalizeSplitStyle } from '../lib/workout/templates';
-import { minimalLegExercise, pickSessionType } from '../lib/workout/rotation';
+import { TEMPLATES, SESSION_LABEL, EXERCISE_NAMES, EXERCISE_MUSCLES, LEG_MINIMAL, CORE, splitFor, nextInSplit, normalizeSplitStyle } from '../lib/workout/templates';
+import { coreFinisher, minimalLegExercise, pickSessionType } from '../lib/workout/rotation';
 import { planSession, buildHistory, estimateMinutes } from '../lib/workout/planner';
 import { gradeSession } from '../lib/engine/grader';
+import { buildReportInput } from '../lib/workout/report';
 import type { SessionType, WorkoutSession } from '../types';
 
 let n = 0;
@@ -154,3 +155,30 @@ assert.ok(legLabels.every((l) => summarizeWeek(upperWeek, now, 3).underVolume.in
 const ignored = summarizeWeek(upperWeek, now, 3, ['quads', 'hamstrings', 'glutes']).underVolume as string[];
 assert.ok(!legLabels.some((l) => ignored.includes(l)), `kaki tidak dilaporkan: ${ignored}`);
 console.log('✅ tes split fokus atas lolos');
+
+// ---- finisher core: perut bergantian + kegel, tidak pernah dipangkas durasi ----
+const [abs1, keg1] = coreFinisher([]);
+assert.equal(abs1.name, 'Reverse Crunch'); assert.equal(keg1, CORE.kegel);
+const fin = plan('Upper', now, [], { extra: [LEG_MINIMAL.quads], finisher: coreFinisher([]), sessionMinutes: 45 });
+const names = fin.exercises.map((e) => e.exerciseName);
+assert.deepEqual(names.slice(-2), ['Reverse Crunch', 'Kegel (tahan 5 detik)'], 'finisher di paling akhir');
+assert.ok(names.includes('Goblet Squat'), 'kaki minimal tetap ada sebelum finisher');
+const keg = fin.exercises[fin.exercises.length - 1];
+assert.equal(keg.targetSets, 2); assert.equal(keg.targetReps, 10); assert.equal(keg.decision, null, 'kegel tidak lewat engine');
+assert.equal(keg.technique, null); assert.equal(keg.targetWeight, 0);
+assert.equal(fin.exercises[fin.exercises.length - 2].targetSets, 2);
+const tight = plan('Upper', now, [], { finisher: coreFinisher([]), sessionMinutes: 20 });
+assert.deepEqual(tight.exercises.map((e) => e.exerciseName).slice(-2), ['Reverse Crunch', 'Kegel (tahan 5 detik)'], 'durasi mepet: finisher tidak dibuang');
+const absDone: WorkoutSession = {
+  ...fin, isFinished: true, date: at(48).toISOString(),
+  exercises: fin.exercises.map((e) => ({ ...e, realizedSets: e.realizedSets.map((x) => ({ ...x, actualReps: 12, isCompleted: true })) })),
+};
+assert.equal(coreFinisher([absDone])[0].name, 'Dead Bug', 'sesi lalu Reverse Crunch -> sekarang Dead Bug');
+const next = plan('Push', now, [absDone], { finisher: coreFinisher([absDone]) });
+assert.equal(next.exercises.find((e) => e.exerciseName === 'Kegel (tahan 5 detik)')!.targetReps, 10, 'kegel tetap 10 meski sesi lalu lebih');
+assert.ok(next.exercises.find((e) => e.exerciseName === 'Kegel (tahan 5 detik)')!.realizedSets[0].ghost, 'ghost kegel tetap muncul');
+assert.ok(EXERCISE_NAMES[CORE.kegel.exerciseId] && EXERCISE_MUSCLES[CORE.abs[1].exerciseId].abs === 1);
+// rapor tetap bisa dihitung dengan latihan tanpa beban & tanpa keputusan engine
+const rapor = buildReportInput(absDone, [absDone], loads, []);
+assert.ok(Number.isFinite(rapor.grade.score) && rapor.grade.score > 0, 'rapor tetap terhitung dengan finisher');
+console.log('✅ tes finisher core lolos');

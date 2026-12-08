@@ -1,6 +1,6 @@
 // Muscle Recovery Matrix + Adaptive Skip.
 import type { SessionType, WorkoutSession } from '../../types';
-import { EXERCISE_MUSCLES, LEG_MINIMAL, SplitStyle, TEMPLATES, TemplateExercise, nextInSplit, splitFor } from './templates';
+import { CORE, EXERCISE_MUSCLES, LEG_MINIMAL, SplitStyle, TEMPLATES, TemplateExercise, nextInSplit, splitFor } from './templates';
 
 export const RECOVERY_HOURS: Record<string, number> = {
   chest: 48, back: 48, front_delt: 48, side_delt: 36, rear_delt: 36,
@@ -81,4 +81,13 @@ export function minimalLegExercise(finished: WorkoutSession[], now: Date): Templ
   const quads = age('quads'), hinge = Math.min(age('hamstrings'), age('glutes'));
   if (Math.min(quads, hinge) < LEG_TOPUP_DAYS) return null;
   return quads >= hinge ? LEG_MINIMAL.quads : LEG_MINIMAL.hinge;
+}
+
+/** Finisher core: gerakan perut bergantian dari sesi terakhir yang memakainya, lalu kegel. */
+export function coreFinisher(finished: WorkoutSession[]): TemplateExercise[] {
+  const absIds = CORE.abs.map((e) => e.exerciseId);
+  const last = [...finished].sort((a, b) => b.date.localeCompare(a.date))
+    .flatMap((s) => s.exercises.filter((e) => absIds.includes(e.exerciseId) && e.realizedSets.some((x) => x.isCompleted)))[0];
+  const i = last ? (absIds.indexOf(last.exerciseId) + 1) % CORE.abs.length : 0;
+  return [CORE.abs[i], CORE.kegel];
 }
