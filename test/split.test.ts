@@ -205,4 +205,14 @@ const swapped = applyEquipment([pullApart, NO_BAND[1]], { bands: false });
 assert.deepEqual(swapped.map((e: any) => e.name), ['Dumbbell Rear Delt Fly']);
 assert.equal(applyEquipment([pullApart], { bands: true })[0], pullApart);
 assert.equal(TEMPLATES.Pull[0].name, 'Pull-up', 'nama pull-up tidak lagi menyebut band');
+// sesi lama berisi band yang belum disentuh -> disusun ulang; yang sudah dikerjakan dibiarkan
+const { isTouched, usesMissingEquipment } = require('../lib/workout/repository');
+const oldPush = plan('Push', now); // dibuat dengan aturan lama (ada band)
+assert.equal(isTouched(oldPush), false);
+assert.equal(usesMissingEquipment(oldPush, { bandLevels: [] }), true);
+assert.equal(usesMissingEquipment(oldPush, { bandLevels: [2] }), false, 'punya band: biarkan');
+assert.equal(usesMissingEquipment(pushNB, { bandLevels: [] }), false);
+const started = { ...oldPush, exercises: oldPush.exercises.map((e, i) => i ? e : { ...e, realizedSets: e.realizedSets.map((x, j) => j ? x : { ...x, isCompleted: true, actualReps: 10 }) }) };
+assert.equal(isTouched(started), true, 'sudah ada set selesai: jangan diubah');
+assert.equal(isTouched({ ...oldPush, exercises: oldPush.exercises.map((e) => ({ ...e, realizedSets: e.realizedSets.map((x) => ({ ...x, actualReps: 8 })) })) }), true, 'angka sudah diketik juga dianggap disentuh');
 console.log('✅ tes tanpa band lolos');

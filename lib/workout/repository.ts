@@ -110,10 +110,15 @@ export async function loadOrCreateToday(
   const [finished, today] = await Promise.all([fetchFinished(sb, userId), existing()]);
   const history = buildHistory(finished);
   const bests = bestsFromSessions(finished);
-  if (today) return { session: attachContext(today, history, bests), meta: { choice: null, weekNo: today.weekNo ?? null, phase: null } };
+  let prof0 = pre.prof;
+  if (today) {
+    // Sesi yang belum disentuh tapi memakai alat yang tidak dimiliki (dibuat sebelum aturan alat berlaku) disusun ulang.
+    if (!isTouched(today) && usesMissingEquipment(today, (prof0 ??= await loadLoads(sb, userId)))) await deleteSession(sb, today);
+    else return { session: attachContext(today, history, bests), meta: { choice: null, weekNo: today.weekNo ?? null, phase: null } };
+  }
 
   const [prof, meso, injuryAreas, rawPrefs] = await Promise.all([
-    pre.prof ?? loadLoads(sb, userId), currentMesocycle(sb, userId, localDate), fetchInjuries(sb, userId, localDate),
+    prof0 ?? loadLoads(sb, userId), currentMesocycle(sb, userId, localDate), fetchInjuries(sb, userId, localDate),
     pre.prefs ? null : fetchSchedulePrefsRaw(sb, userId),
   ]);
   const { splitStyle } = pre.prefs ?? toSchedulePrefs(rawPrefs, prof.daysPerWeek);
@@ -162,18 +167,30 @@ export async function loadOrCreateToday(
   return { session, meta: { choice, weekNo: meso.week, phase: null } };
 }
 
+/** Sudah ada set yang dikerjakan / diisi, atau sesi selesai: jangan pernah diubah otomatis. */
+export const isTouched = (s: WorkoutSession) =>
+  s.isFinished || s.exercises.some((e) => e.realizedSets.some((x) => x.isCompleted || x.actualReps > 0));
+
+/** Sesi berisi gerakan band padahal user tidak punya band. */
+export const usesMissingEquipment = (s: WorkoutSession, prof: Pick<LoadedProfile, 'bandLevels'>) =>
+  prof.bandLevels.length === 0 && s.exercises.some((e) => e.equipmentType === 'Resistance Band');
+
+/** Hapus sesi yang belum disentuh beserta target & set-nya (agar bisa dibuat ulang). */
+async function deleteSession(sb: SupabaseClient, s: WorkoutSession) {
+  const targetIds = s.exercises.map((e) => e.targetId!).filter(Boolean);
+  if (targetIds.length) must(await sb.from('set_records').delete().in('target_id', targetIds), 'rebuild sets');
+  must(await sb.from('exercise_targets').delete().eq('session_id', s.id), 'rebuild targets');
+  must(await sb.from('workout_sessions').delete().eq('id', s.id), 'rebuild session');
+}
+
 /** Buat ulang sesi hari ini (mis. setelah nyeri dilaporkan) selama belum ada set yang dikerjakan. */
 export async function rebuildTodayIfUntouched(sb: SupabaseClient, userId: string, now = new Date()): Promise<{ rebuilt: boolean; session: WorkoutSession }> {
   const localDate = localDateString(now);
   const { data } = (await sb.from('workout_sessions').select(SESSION_SELECT).eq('user_id', userId).eq('local_date', localDate).neq('status', 'skipped').maybeSingle()) as unknown as Row;
   if (data) {
     const s = formatSupabaseSession(data);
-    const touched = s.isFinished || s.exercises.some((e) => e.realizedSets.some((x) => x.isCompleted || x.actualReps > 0));
-    if (touched) return { rebuilt: false, session: s };
-    const targetIds = s.exercises.map((e) => e.targetId!).filter(Boolean);
-    if (targetIds.length) must(await sb.from('set_records').delete().in('target_id', targetIds), 'rebuild sets');
-    must(await sb.from('exercise_targets').delete().eq('session_id', s.id), 'rebuild targets');
-    must(await sb.from('workout_sessions').delete().eq('id', s.id), 'rebuild session');
+    if (isTouched(s)) return { rebuilt: false, session: s };
+    await deleteSession(sb, s);
   }
   const { session } = await loadOrCreateToday(sb, userId, now);
   return { rebuilt: true, session };
